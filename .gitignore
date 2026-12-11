@@ -1,0 +1,9 @@
+.dart_tool/
+build/
+tools/.cache/
+*.iml
+.idea/
+.flutter-plugins-dependencies
+
+# 离线词库由 tools/build_dict.py 生成，不进仓库
+assets/dict.json
