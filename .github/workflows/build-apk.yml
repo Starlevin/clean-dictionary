@@ -45,10 +45,23 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+      - name: Write signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/lexisle.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=lexisle
+          storeFile=lexisle.jks
+          EOF
+
       - name: Build release APK (arm64)
         run: flutter build apk --release --target-platform android-arm64
 
       - uses: actions/upload-artifact@v4
         with:
-          name: clean-dictionary-v0.1.0-arm64
+          name: lexisle-arm64
           path: build/app/outputs/flutter-apk/app-release.apk
