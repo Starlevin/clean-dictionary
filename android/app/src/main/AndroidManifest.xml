@@ -1,10 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- 在线发音/例句补充需要联网，离线查词不受影响 -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 应用名 label 与 lib/app_name.dart 的 kAppName 保持一致，改名改这两处 -->
     <application
-        android:label="词典"
+        android:label="Lexisle"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
             android:exported="true"

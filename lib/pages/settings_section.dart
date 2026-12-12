@@ -13,7 +13,7 @@ class SettingsSection extends ConsumerWidget {
     final scheme = context.colorScheme;
     final preferUk = ref.watch(preferUkProvider).value ?? false;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 24, 28, 120),
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -71,7 +71,7 @@ class WordListPage extends ConsumerWidget {
                     if (dict.lookup(w).$1 != null) dict.lookup(w).$1!,
                 ];
                 return ListView(
-                  padding: const EdgeInsets.only(bottom: 120),
+                  padding: const EdgeInsets.only(bottom: 32),
                   children: [
                     for (final e in entries)
                       WordRow(

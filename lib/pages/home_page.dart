@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../providers/providers.dart';
-import '../widgets/glass.dart';
+import '../theme.dart';
 import '../widgets/word_row.dart';
 import 'search_page.dart';
 import 'settings_section.dart';
 import 'word_list_page.dart';
 
-/// 应用外壳：淡色晕背景 + 三个 tab + 悬浮玻璃 dock。
+/// 应用外壳：纯黑/纯白底 + 三个 tab + 底部文字 tab 栏（选中带下划线）。
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -22,25 +22,16 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = context.colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: dark
-              ? const [Color(0xFF14181F), Color(0xFF101318)]
-              : const [Color(0xFFFBF9F4), Color(0xFFF4F6F8)],
-        ),
-      ),
-      child: Stack(
+    final p = AppPalette.of(context);
+    return ColoredBox(
+      color: p.background,
+      child: Column(
         children: [
-          Positioned.fill(
+          Expanded(
             child: IndexedStack(
               index: _tab,
               children: [
-                const SearchPage(),
+                SearchPage(onOpenTab: (i) => setState(() => _tab = i)),
                 WordListPage(
                   title: '生词本',
                   words: ref.watch(favoritesProvider),
@@ -51,24 +42,55 @@ class _HomePageState extends ConsumerState<HomePage> {
               ],
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Center(
-                  child: AppDock(
-                    selectedIndex: _tab,
-                    onSelected: (i) => setState(() => _tab = i),
+          _textTabBar(context),
+        ],
+      ),
+    );
+  }
+
+  /// 底部文字 tab：查词 / 生词本 / 历史，选中项白字 + 短下划线。
+  Widget _textTabBar(BuildContext context) {
+    final p = AppPalette.of(context);
+    const labels = ['查词', '生词本', '历史'];
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 10, 24, 8),
+        child: Row(
+          children: [
+            for (var i = 0; i < labels.length; i++)
+              Expanded(
+                child: PressRegion(
+                  onTap: () => setState(() => _tab = i),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        labels[i],
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: _tab == i
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: _tab == i ? p.text : p.subtext,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: _tab == i ? 22 : 0,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: p.text,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -78,7 +100,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 class _HistoryTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = context.colorScheme;
+    final p = AppPalette.of(context);
     final history = ref.watch(historyProvider);
     final dict = ref.watch(dictionaryProvider).value;
     return SafeArea(
@@ -92,18 +114,18 @@ class _HistoryTab extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     '历史',
-                    style: AppTextStyle.largeTitle
-                        .of(context, emphasized: true)
-                        .copyWith(color: scheme.onSurface),
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
+                    ),
                   ),
                 ),
                 PressRegion(
                   onTap: () => ref.read(historyProvider.notifier).clear(),
                   child: Text(
                     '清空',
-                    style: AppTextStyle.subheadline
-                        .of(context)
-                        .copyWith(color: scheme.primary),
+                    style: TextStyle(fontSize: 15, color: p.accent),
                   ),
                 ),
               ],

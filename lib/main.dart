@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import 'app_name.dart';
 import 'pages/home_page.dart';
 import 'theme.dart';
 
@@ -16,7 +17,7 @@ class CleanDictionaryApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PrismApp(
-      title: '词典',
+      title: kAppName,
       theme: lightTheme(),
       darkTheme: darkTheme(),
       themeMode: ThemeMode.system,

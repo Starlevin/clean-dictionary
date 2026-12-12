@@ -1,7 +1,7 @@
 name: clean_dictionary
 description: 界面干净的英汉词典，离线词库 + 在线发音例句补充。
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: '>=3.10.0 <4.0.0'

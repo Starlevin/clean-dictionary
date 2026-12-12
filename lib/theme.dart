@@ -21,6 +21,59 @@ ThemeData darkTheme() => ThemeData(
   ),
 );
 
+/// 首页/详情页共用的面板配色：深色纯黑底 + 深灰卡片，浅色白底 + 浅灰卡片，
+/// 蓝色只做点缀（主按钮、词性标注、链接）。
+class AppPalette {
+  const AppPalette({
+    required this.background,
+    required this.card,
+    required this.cardAlt,
+    required this.text,
+    required this.subtext,
+    required this.accent,
+    required this.onAccent,
+    required this.border,
+  });
+
+  final Color background;
+  final Color card;
+
+  /// 胶囊选中段 / 圆形按钮底，比 card 再亮一档。
+  final Color cardAlt;
+  final Color text;
+  final Color subtext;
+  final Color accent;
+  final Color onAccent;
+  final Color border;
+
+  bool get isDark => background == const Color(0xFF000000);
+
+  static AppPalette of(BuildContext context) {
+    final dark = Theme.of(context).colorScheme.brightness == Brightness.dark;
+    return dark
+        ? const AppPalette(
+            background: Color(0xFF000000),
+            card: Color(0xFF1C1C1E),
+            cardAlt: Color(0xFF2C2C2E),
+            text: Color(0xFFFFFFFF),
+            subtext: Color(0xFF98989F),
+            accent: Color(0xFF4D8DFF),
+            onAccent: Color(0xFFFFFFFF),
+            border: Color(0xFF2C2C2E),
+          )
+        : const AppPalette(
+            background: Color(0xFFFFFFFF),
+            card: Color(0xFFF2F2F7),
+            cardAlt: Color(0xFFE5E5EA),
+            text: Color(0xFF000000),
+            subtext: Color(0xFF6E6E73),
+            accent: Color(0xFF2F6BFF),
+            onAccent: Color(0xFFFFFFFF),
+            border: Color(0xFFE5E5EA),
+          );
+  }
+}
+
 /// prism_ui 组件自带文案的中文实现。
 class ZhUiLocalizations implements UiLocalizations {
   const ZhUiLocalizations();
