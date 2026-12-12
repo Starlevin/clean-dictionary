@@ -26,24 +26,35 @@ class OnlineApi {
       );
       final data = resp.data;
       if (data is! List || data.isEmpty) return _cache[word] = null;
-      String? audioUk, audioUs;
+      String? audioUk, audioUs, phoneticUk, phoneticUs;
       final examples = <String>[];
       final synonyms = <String>{};
+      final antonyms = <String>{};
       for (final entry in data.cast<Map<String, dynamic>>()) {
         for (final p
             in (entry['phonetics'] as List? ?? [])
                 .cast<Map<String, dynamic>>()) {
           final audio = p['audio'] as String? ?? '';
-          if (audio.isEmpty) continue;
-          if (audio.contains('-uk')) audioUk ??= audio;
-          if (audio.contains('-us')) audioUs ??= audio;
-          audioUs ??= audio;
+          final text = p['text'] as String? ?? '';
+          if (audio.contains('-uk')) {
+            audioUk ??= audio;
+            if (text.isNotEmpty) phoneticUk ??= text;
+          } else if (audio.contains('-us')) {
+            audioUs ??= audio;
+            if (text.isNotEmpty) phoneticUs ??= text;
+          } else if (audio.isNotEmpty) {
+            audioUs ??= audio;
+            if (text.isNotEmpty) phoneticUs ??= text;
+          }
         }
         for (final meaning
             in (entry['meanings'] as List? ?? [])
                 .cast<Map<String, dynamic>>()) {
           for (final s in (meaning['synonyms'] as List? ?? [])) {
             synonyms.add(s as String);
+          }
+          for (final s in (meaning['antonyms'] as List? ?? [])) {
+            antonyms.add(s as String);
           }
           for (final def
               in (meaning['definitions'] as List? ?? [])
@@ -55,14 +66,20 @@ class OnlineApi {
             for (final s in (def['synonyms'] as List? ?? [])) {
               synonyms.add(s as String);
             }
+            for (final s in (def['antonyms'] as List? ?? [])) {
+              antonyms.add(s as String);
+            }
           }
         }
       }
       final result = OnlineEntry(
         audioUk: audioUk,
         audioUs: audioUs,
+        phoneticUk: phoneticUk,
+        phoneticUs: phoneticUs,
         examples: examples,
         synonyms: synonyms.take(10).toList(),
+        antonyms: antonyms.take(10).toList(),
       );
       return _cache[word] = result.isEmpty ? null : result;
     } catch (_) {

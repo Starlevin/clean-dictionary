@@ -1,7 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 import 'app_name.dart';
 import 'pages/home_page.dart';
@@ -16,22 +15,19 @@ class CleanDictionaryApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PrismApp(
+    return MaterialApp(
       title: kAppName,
-      theme: lightTheme(),
-      darkTheme: darkTheme(),
+      debugShowCheckedModeBanner: false,
+      theme: appTheme(Brightness.light),
+      darkTheme: appTheme(Brightness.dark),
       themeMode: ThemeMode.system,
-      liquidGlass: LiquidGlassQuality.standard,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
       localizationsDelegates: const [
-        ZhUiLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
       ],
-      builder: (context, child) {
-        final size = MediaQuery.sizeOf(context);
-        return ViewScope(size: size, isMobile: size.width < 600, child: child!);
-      },
       home: const HomePage(),
     );
   }

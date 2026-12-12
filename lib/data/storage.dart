@@ -55,5 +55,11 @@ class Storage {
     return trimmed;
   }
 
+  Future<List<String>> removeHistory(String word) async {
+    final list = history..remove(word);
+    await _writeList(_kHistory, list);
+    return list;
+  }
+
   Future<void> clearHistory() => _prefs.remove(_kHistory);
 }

@@ -1,7 +1,7 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart';
 
+import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../pages/detail_page.dart';
 import '../providers/providers.dart';
@@ -11,54 +11,72 @@ void openWord(BuildContext context, WidgetRef ref, WordEntry entry) {
   ref.read(historyProvider.notifier).record(entry.word);
   Navigator.of(
     context,
-  ).push(FadePageRoute(builder: (_) => DetailPage(entry: entry)));
+  ).push(MaterialPageRoute(builder: (_) => DetailPage(entry: entry)));
 }
 
-/// 联想 / 生词本 / 历史共用的一行。
+/// 单词行：联想 / 生词本 / 历史 / 最近查询共用。行高约 60，分割线组织。
 class WordRow extends ConsumerWidget {
-  const WordRow({super.key, required this.entry, this.trailing});
+  const WordRow({
+    super.key,
+    required this.entry,
+    this.trailing,
+    this.showDivider = true,
+  });
 
   final WordEntry entry;
   final Widget? trailing;
+  final bool showDivider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = context.colorScheme;
-    return PressRegion(
-      onTap: () => openWord(context, ref, entry),
-      child: ListRow(
-        title: Text(entry.word),
-        subtitle: Text(
-          entry.briefSense,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: scheme.onSurfaceVariant),
+    final p = Palette.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: () => openWord(context, ref, entry),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.pageMargin,
+              vertical: 10,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.word,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.wordInline.copyWith(
+                          color: p.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.briefSense,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.secondary.copyWith(
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ?trailing,
+              ],
+            ),
+          ),
         ),
-        trailing: trailing,
-      ),
-    );
-  }
-}
-
-/// 空状态文案（克制，不堆插图）。
-class EmptyHint extends StatelessWidget {
-  const EmptyHint(this.text, {super.key});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 64, horizontal: 32),
-      child: Center(
-        child: Text(
-          text,
-          textAlign: TextAlign.center,
-          style: AppTextStyle.subheadline
-              .of(context)
-              .copyWith(color: context.colorScheme.onSurfaceVariant),
-        ),
-      ),
+        if (showDivider)
+          Padding(
+            padding: const EdgeInsets.only(left: AppSpace.pageMargin),
+            child: Divider(height: 1, color: p.divider),
+          ),
+      ],
     );
   }
 }

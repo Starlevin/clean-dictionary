@@ -115,18 +115,29 @@ class OnlineEntry {
   const OnlineEntry({
     this.audioUk,
     this.audioUs,
+    this.phoneticUk,
+    this.phoneticUs,
     this.examples = const [],
     this.synonyms = const [],
+    this.antonyms = const [],
   });
 
   final String? audioUk;
   final String? audioUs;
+
+  /// 在线音标文本（带斜杠），英/美分开；拿不到为 null。
+  final String? phoneticUk;
+  final String? phoneticUs;
   final List<String> examples;
   final List<String> synonyms;
+  final List<String> antonyms;
 
   bool get isEmpty =>
       audioUk == null &&
       audioUs == null &&
+      phoneticUk == null &&
+      phoneticUs == null &&
       examples.isEmpty &&
-      synonyms.isEmpty;
+      synonyms.isEmpty &&
+      antonyms.isEmpty;
 }

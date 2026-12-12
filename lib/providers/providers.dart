@@ -56,6 +56,11 @@ class HistoryNotifier extends AsyncNotifier<List<String>> {
     state = AsyncData(await storage.addHistory(word));
   }
 
+  Future<void> remove(String word) async {
+    final storage = await ref.read(storageProvider.future);
+    state = AsyncData(await storage.removeHistory(word));
+  }
+
   Future<void> clear() async {
     final storage = await ref.read(storageProvider.future);
     await storage.clearHistory();
