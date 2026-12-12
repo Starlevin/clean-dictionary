@@ -113,7 +113,7 @@ class _DetailPageState extends ConsumerState<DetailPage> {
         '${entry.briefSense}\n— Lexisle';
     try {
       await const MethodChannel(
-        'lexisle/share',
+        'lexisle/platform',
       ).invokeMethod<void>('shareText', {'text': text});
     } on MissingPluginException {
       await Clipboard.setData(ClipboardData(text: text));

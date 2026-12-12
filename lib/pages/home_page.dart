@@ -38,6 +38,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 words: ref.watch(favoritesProvider),
                 emptyIcon: Icons.bookmark_border,
                 emptyText: '还没有生词\n查词时点书签就能收进来',
+                showExport: true,
                 trailingBuilder: (context, ref, entry) => AppIconButton(
                   icon: Icons.bookmark,
                   tooltip: '移出生词本',

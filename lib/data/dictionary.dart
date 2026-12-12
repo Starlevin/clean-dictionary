@@ -128,6 +128,57 @@ class Dictionary {
     return prev[b.length];
   }
 
+  /// 汉英反向索引（懒构建）：中文义项 -> 英文词条。
+  /// 数据来自 ECDICT 中文释义拆分，覆盖词库内全部中文义项；
+  /// 它不是独立的汉英词典，长尾中文词可能查不到。
+  Map<String, List<WordEntry>>? _zhIndex;
+
+  Map<String, List<WordEntry>> get _chineseIndex {
+    final cached = _zhIndex;
+    if (cached != null) return cached;
+    final index = <String, List<WordEntry>>{};
+    final senseSplit = RegExp(r'[,，;；、/]');
+    final strip = RegExp(r'^[\[\(<【][^\]\)>】]*[\]\)>】]\s*');
+    for (final e in entries) {
+      final seen = <String>{};
+      for (final (_, senses) in e.senseGroups) {
+        for (final rawSense in senses) {
+          for (final part in rawSense.split(senseSplit)) {
+            final sense = part.trim().replaceFirst(strip, '').trim();
+            if (sense.isEmpty || sense.length > 12) continue;
+            if (!RegExp(r'[一-鿿]').hasMatch(sense)) continue;
+            if (!seen.add(sense)) continue;
+            (index[sense] ??= []).add(e);
+          }
+        }
+      }
+    }
+    for (final list in index.values) {
+      list.sort((a, b) => (a.frq ?? 1 << 30).compareTo(b.frq ?? 1 << 30));
+    }
+    return _zhIndex = index;
+  }
+
+  /// 汉英查询：先精确义项命中，再义项包含匹配，按词频排序。
+  List<WordEntry> searchChinese(String query, {int limit = 30}) {
+    final q = query.trim();
+    if (q.isEmpty) return const [];
+    final index = _chineseIndex;
+    final exact = index[q] ?? const <WordEntry>[];
+    final seen = <String>{for (final e in exact) e.word};
+    final contains = <WordEntry>[];
+    if (exact.length < limit) {
+      for (final entry in index.entries) {
+        if (entry.key == q || !entry.key.contains(q)) continue;
+        for (final e in entry.value) {
+          if (seen.add(e.word)) contains.add(e);
+        }
+      }
+      contains.sort((a, b) => (a.frq ?? 1 << 30).compareTo(b.frq ?? 1 << 30));
+    }
+    return [...exact, ...contains].take(limit).toList();
+  }
+
   /// 每日一词：从考试/常用词里按日期确定性选取，同一天不变。
   WordEntry dailyWord(DateTime date) {
     var pool = entries

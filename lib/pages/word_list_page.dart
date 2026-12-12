@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/import_export.dart';
+import '../data/platform_files.dart';
 import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../providers/providers.dart';
@@ -17,6 +19,7 @@ class WordListPage extends ConsumerWidget {
     required this.emptyText,
     this.onClear,
     this.trailingBuilder,
+    this.showExport = false,
   });
 
   final String title;
@@ -29,6 +32,31 @@ class WordListPage extends ConsumerWidget {
   final Widget Function(BuildContext context, WidgetRef ref, WordEntry entry)?
   trailingBuilder;
 
+  /// 生词本导出菜单（CSV / TXT）。
+  final bool showExport;
+
+  Future<void> _export(
+    BuildContext context,
+    WidgetRef ref,
+    String format,
+  ) async {
+    final dict = ref.read(dictionaryProvider).value;
+    final list = words.value ?? const <String>[];
+    if (dict == null || list.isEmpty) return;
+    final entries = <WordEntry>[
+      for (final w in list)
+        if (dict.lookup(w).$1 != null) dict.lookup(w).$1!,
+    ];
+    final content = format == 'csv'
+        ? exportFavoritesCsv(entries)
+        : exportFavoritesTxt(entries);
+    final ok = await PlatformFiles.saveTextFile(
+      'lexisle-favorites.$format',
+      content,
+    );
+    if (!ok) await PlatformFiles.shareText(content);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = Palette.of(context);
@@ -37,6 +65,16 @@ class WordListPage extends ConsumerWidget {
       appBar: AppBar(
         title: Text(title),
         actions: [
+          if (showExport)
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.ios_share_outlined),
+              tooltip: '导出生词本',
+              onSelected: (format) => _export(context, ref, format),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'csv', child: Text('导出 CSV')),
+                PopupMenuItem(value: 'txt', child: Text('导出 TXT')),
+              ],
+            ),
           if (onClear != null)
             TextButton(
               onPressed: onClear,

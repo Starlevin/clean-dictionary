@@ -5,19 +5,30 @@ import '../design_tokens.dart';
 import '../providers/providers.dart';
 import '../widgets/glass.dart';
 import '../widgets/word_row.dart';
+import 'ai_chat_page.dart';
 
 /// 翻译：基于离线词库的逐词对照。输入英文单词/短语/句子，
 /// 逐词给出词库释义，点任意词进详情。不是机器翻译，不编造整句译文。
 class TranslatePage extends ConsumerStatefulWidget {
-  const TranslatePage({super.key});
+  const TranslatePage({super.key, this.initialText});
+
+  /// 从首页智能输入带入的短语/长句。
+  final String? initialText;
 
   @override
   ConsumerState<TranslatePage> createState() => _TranslatePageState();
 }
 
 class _TranslatePageState extends ConsumerState<TranslatePage> {
-  final _controller = TextEditingController();
+  late final TextEditingController _controller;
   String _input = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _input = widget.initialText ?? '';
+    _controller = TextEditingController(text: _input);
+  }
 
   @override
   void dispose() {
@@ -91,7 +102,39 @@ class _TranslatePageState extends ConsumerState<TranslatePage> {
                 ),
               ),
             ),
-            const SizedBox(height: AppSpace.md),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.pageMargin,
+                AppSpace.md,
+                AppSpace.pageMargin,
+                0,
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    '离线逐词对照',
+                    style: AppType.caption.copyWith(color: p.textTertiary),
+                  ),
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: _input.trim().isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AiChatPage(
+                                initialPrompt:
+                                    '请翻译并解析这个英文句子：先给出准确中文翻译，'
+                                    '再拆解句子结构与关键语法点。\n\n${_input.trim()}',
+                              ),
+                            ),
+                          ),
+                    icon: const Icon(Icons.auto_awesome_outlined, size: 18),
+                    label: const Text('AI 翻译与语法解析'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.sm),
             Expanded(
               child: dict == null
                   ? const Center(child: CircularProgressIndicator())
