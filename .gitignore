@@ -7,3 +7,8 @@ tools/.cache/
 
 # 离线词库由 tools/build_dict.py 生成，不进仓库
 assets/dict.json
+
+# 签名密钥，绝不进仓库
+signing/
+*.jks
+key.properties
