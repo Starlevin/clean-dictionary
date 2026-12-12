@@ -19,11 +19,12 @@
 
 ## 架构
 
-- **Flutter + prism_ui**：FlClash 作者 chen08209 的 iOS 风格 UI 库
-  （液态玻璃、悬浮 NavigationDock），不用 Material 组件。
-  配色为安静青蓝种子色 + `ColorStyle.soft`。
-  玻璃只用在导航/控制层，内容区保持实底保证可读性；
-  玻璃用法收拢在 `lib/widgets/glass.dart` 一层封装里。
+- **Flutter + prism_ui**：FlClash 作者 chen08209 的液态玻璃 UI 库
+  （真 Shader 折射、悬浮 NavigationDock），信息架构与排版走
+  `lib/design_tokens.dart` 统一设计系统，克制蓝色强调。
+  玻璃只用在导航/控制层（Dock、搜索容器、圆形控件），
+  阅读内容区保持实底保证可读性；玻璃接入收拢在
+  `lib/widgets/glass.dart`，设置里可切换关闭/标准/极致三档。
 - **状态管理**：Riverpod（flutter_riverpod 3.x），无 go_router、无后端。
 - **离线优先**：词库打包在 `assets/dict.json`（约 5.5MB），
   启动时加载建前缀索引与词形还原反向索引。

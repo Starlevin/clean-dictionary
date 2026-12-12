@@ -64,7 +64,7 @@ class WordListPage extends ConsumerWidget {
             );
           }
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: AppSpace.xl),
+            padding: const EdgeInsets.only(bottom: 120),
             itemCount: entries.length,
             itemBuilder: (context, i) => WordRow(
               entry: entries[i],

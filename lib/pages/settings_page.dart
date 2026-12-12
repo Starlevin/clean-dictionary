@@ -55,6 +55,50 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpace.sectionGap),
+          _groupTitle(context, '液态玻璃'),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.pageMargin,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '玻璃效果',
+                        style: AppType.body.copyWith(color: p.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '关闭更省电，极致为完整折射渲染',
+                        style: AppType.caption.copyWith(color: p.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                SegmentedButton<GlassQuality>(
+                  segments: const [
+                    ButtonSegment(value: GlassQuality.off, label: Text('关闭')),
+                    ButtonSegment(
+                      value: GlassQuality.standard,
+                      label: Text('标准'),
+                    ),
+                    ButtonSegment(value: GlassQuality.ultra, label: Text('极致')),
+                  ],
+                  selected: {
+                    ref.watch(glassQualityProvider).value ??
+                        GlassQuality.standard,
+                  },
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) =>
+                      ref.read(glassQualityProvider.notifier).set(s.first),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.sectionGap),
           _groupTitle(context, '数据'),
           ListTile(
             leading: const Icon(Icons.history),
@@ -92,7 +136,8 @@ class SettingsPage extends ConsumerWidget {
             child: Text(
               'Lexisle 是一款离线优先的英汉词典。离线词库来自开源项目 '
               'ECDICT（MIT License），发音、例句与同义词由 '
-              'dictionaryapi.dev 在线补充，离线时自动隐藏。',
+              'dictionaryapi.dev 在线补充，离线时自动隐藏。'
+              '液态玻璃界面来自 FlClash 作者 chen08209 的 prism_ui（GPL-3.0）。',
               style: AppType.secondary.copyWith(
                 color: p.textSecondary,
                 height: 1.6,

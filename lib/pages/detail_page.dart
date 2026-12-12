@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../providers/providers.dart';
 import '../widgets/components.dart';
+import '../widgets/glass.dart';
 import '../widgets/word_row.dart';
 
 /// 单词详情：核心释义首屏，例句/同反义词/词形/英英分区渐进展示。
@@ -50,167 +52,207 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     final online = ref.watch(onlineEntryProvider(entry.word)).value;
 
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 56,
-        leading: AppIconButton(
-          icon: Icons.arrow_back,
-          tooltip: '返回',
-          color: p.textPrimary,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        titleSpacing: 0,
-        title: WordSearchField(
-          controller: _controller,
-          focusNode: _focusNode,
-          height: 44,
-          onChanged: (_) {},
-          onSubmitted: _searchAgain,
-        ),
-        actions: [
-          AppIconButton(
-            icon: isFavorite ? Icons.bookmark : Icons.bookmark_border,
-            tooltip: isFavorite ? '移出生词本' : '加入生词本',
-            color: isFavorite ? p.brand : p.textSecondary,
-            onPressed: () =>
-                ref.read(favoritesProvider.notifier).toggle(entry.word),
-          ),
-          const SizedBox(width: AppSpace.sm),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.pageMargin,
-          AppSpace.lg,
-          AppSpace.pageMargin,
-          AppSpace.xl,
-        ),
+      body: Stack(
         children: [
-          Text(
-            entry.word,
-            style: AppType.wordTitle.copyWith(color: p.textPrimary),
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.only(
+                top: MediaQuery.paddingOf(context).top + 64,
+              ),
+              child: _content(context, entry, online),
+            ),
           ),
-          const SizedBox(height: AppSpace.md),
-          _phonetics(context, entry, online),
-          if (entry.tagLabels.isNotEmpty || entry.frq != null) ...[
-            const SizedBox(height: AppSpace.lg),
-            Wrap(
-              spacing: AppSpace.sm,
-              runSpacing: AppSpace.sm,
+          // 顶部浮动玻璃工具栏：返回 / 再查搜索 / 收藏 / 分享。
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + AppSpace.sm,
+            left: AppSpace.pageMargin,
+            right: AppSpace.pageMargin,
+            child: Row(
               children: [
-                for (final label in entry.tagLabels) InfoTag(label: label),
-                if (entry.frq != null) InfoTag(label: '词频 ${entry.frq}'),
+                GlassIconButton(
+                  icon: Icons.arrow_back,
+                  tooltip: '返回',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: WordSearchField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    height: 44,
+                    onChanged: (_) {},
+                    onSubmitted: _searchAgain,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                GlassIconButton(
+                  icon: isFavorite ? Icons.bookmark : Icons.bookmark_border,
+                  tooltip: isFavorite ? '移出生词本' : '加入生词本',
+                  color: isFavorite ? p.brand : p.textSecondary,
+                  onPressed: () =>
+                      ref.read(favoritesProvider.notifier).toggle(entry.word),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                GlassIconButton(
+                  icon: Icons.share_outlined,
+                  tooltip: '分享',
+                  onPressed: () => _share(entry),
+                ),
               ],
             ),
-          ],
-          const SizedBox(height: AppSpace.sectionGap),
-          // 核心释义，按词性分组。
-          for (final (pos, senses) in entry.senseGroups) ...[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 48,
-                  child: Text(
-                    pos.isEmpty ? '' : '$pos.',
-                    style: AppType.pos.copyWith(color: p.brand),
-                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _share(WordEntry entry) async {
+    final text =
+        '${entry.word}'
+        '${entry.phonetic != null ? ' /${entry.phonetic}/' : ''}\n'
+        '${entry.briefSense}\n— Lexisle';
+    try {
+      await const MethodChannel(
+        'lexisle/share',
+      ).invokeMethod<void>('shareText', {'text': text});
+    } on MissingPluginException {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('已复制到剪贴板')));
+      }
+    }
+  }
+
+  Widget _content(BuildContext context, WordEntry entry, OnlineEntry? online) {
+    final p = Palette.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.pageMargin,
+        AppSpace.lg,
+        AppSpace.pageMargin,
+        AppSpace.xl,
+      ),
+      children: [
+        Text(
+          entry.word,
+          style: AppType.wordTitle.copyWith(color: p.textPrimary),
+        ),
+        const SizedBox(height: AppSpace.md),
+        _phonetics(context, entry, online),
+        if (entry.tagLabels.isNotEmpty || entry.frq != null) ...[
+          const SizedBox(height: AppSpace.lg),
+          Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.sm,
+            children: [
+              for (final label in entry.tagLabels) InfoTag(label: label),
+              if (entry.frq != null) InfoTag(label: '词频 ${entry.frq}'),
+            ],
+          ),
+        ],
+        const SizedBox(height: AppSpace.sectionGap),
+        // 核心释义，按词性分组。
+        for (final (pos, senses) in entry.senseGroups) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 48,
+                child: Text(
+                  pos.isEmpty ? '' : '$pos.',
+                  style: AppType.pos.copyWith(color: p.brand),
                 ),
-                Expanded(
-                  child: Text(
-                    senses.join('；'),
-                    style: AppType.body.copyWith(color: p.textPrimary),
-                  ),
+              ),
+              Expanded(
+                child: Text(
+                  senses.join('；'),
+                  style: AppType.body.copyWith(color: p.textPrimary),
                 ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+        ],
+        if (online != null && online.examples.isNotEmpty) ...[
+          _section(context, '例句'),
+          for (final example in online.examples) ...[
+            Text(
+              example,
+              style: AppType.body.copyWith(color: p.textPrimary, height: 1.55),
             ),
             const SizedBox(height: AppSpace.md),
           ],
-          if (online != null && online.examples.isNotEmpty) ...[
-            _section(context, '例句'),
-            for (final example in online.examples) ...[
-              Text(
-                example,
-                style: AppType.body.copyWith(
-                  color: p.textPrimary,
-                  height: 1.55,
-                ),
-              ),
-              const SizedBox(height: AppSpace.md),
-            ],
-          ],
-          if (online != null && online.synonyms.isNotEmpty) ...[
-            _section(context, '同义词'),
-            _wordTags(context, online.synonyms),
-          ],
-          if (online != null && online.antonyms.isNotEmpty) ...[
-            _section(context, '反义词'),
-            _wordTags(context, online.antonyms),
-          ],
-          if (entry.exchangeForms.isNotEmpty) ...[
-            _section(context, '词形变化'),
-            Wrap(
-              spacing: AppSpace.lg,
-              runSpacing: AppSpace.sm,
-              children: [
-                for (final (name, form) in entry.exchangeForms)
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '$name ',
-                          style: AppType.caption.copyWith(
-                            color: p.textSecondary,
-                          ),
-                        ),
-                        TextSpan(
-                          text: form,
-                          style: AppType.bodySmall.copyWith(
-                            color: p.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
+        ],
+        if (online != null && online.synonyms.isNotEmpty) ...[
+          _section(context, '同义词'),
+          _wordTags(context, online.synonyms),
+        ],
+        if (online != null && online.antonyms.isNotEmpty) ...[
+          _section(context, '反义词'),
+          _wordTags(context, online.antonyms),
+        ],
+        if (entry.exchangeForms.isNotEmpty) ...[
+          _section(context, '词形变化'),
+          Wrap(
+            spacing: AppSpace.lg,
+            runSpacing: AppSpace.sm,
+            children: [
+              for (final (name, form) in entry.exchangeForms)
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '$name ',
+                        style: AppType.caption.copyWith(color: p.textSecondary),
+                      ),
+                      TextSpan(
+                        text: form,
+                        style: AppType.bodySmall.copyWith(color: p.textPrimary),
+                      ),
+                    ],
                   ),
-              ],
-            ),
-          ],
-          if (entry.definition != null) ...[
-            const SizedBox(height: AppSpace.sectionGap),
-            Divider(height: 1, color: p.divider),
-            InkWell(
-              onTap: () => setState(() => _showEnglish = !_showEnglish),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '英英释义',
-                        style: AppType.sectionTitle.copyWith(
-                          color: p.textPrimary,
-                        ),
+                ),
+            ],
+          ),
+        ],
+        if (entry.definition != null) ...[
+          const SizedBox(height: AppSpace.sectionGap),
+          Divider(height: 1, color: p.divider),
+          InkWell(
+            onTap: () => setState(() => _showEnglish = !_showEnglish),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '英英释义',
+                      style: AppType.sectionTitle.copyWith(
+                        color: p.textPrimary,
                       ),
                     ),
-                    Icon(
-                      _showEnglish ? Icons.expand_less : Icons.expand_more,
-                      size: 22,
-                      color: p.textSecondary,
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    _showEnglish ? Icons.expand_less : Icons.expand_more,
+                    size: 22,
+                    color: p.textSecondary,
+                  ),
+                ],
               ),
             ),
-            if (_showEnglish)
-              Text(
-                entry.definition!,
-                style: AppType.bodySmall.copyWith(
-                  color: p.textSecondary,
-                  height: 1.6,
-                ),
+          ),
+          if (_showEnglish)
+            Text(
+              entry.definition!,
+              style: AppType.bodySmall.copyWith(
+                color: p.textSecondary,
+                height: 1.6,
               ),
-          ],
+            ),
         ],
-      ),
+      ],
     );
   }
 

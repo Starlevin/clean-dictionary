@@ -9,7 +9,10 @@ import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../providers/providers.dart';
 import '../widgets/components.dart';
+import '../widgets/glass.dart';
 import '../widgets/word_row.dart';
+import 'learn_page.dart';
+import 'translate_page.dart';
 import 'settings_page.dart';
 
 /// 查词首页：应用栏 + 搜索 + 快捷入口 + 每日一词 + 最近查询。
@@ -50,27 +53,56 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   @override
   Widget build(BuildContext context) {
     final dictAsync = ref.watch(dictionaryProvider);
+    final p = Palette.of(context);
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 56,
-        title: const Text(kAppName),
-        actions: [
-          AppIconButton(
-            icon: Icons.settings_outlined,
-            tooltip: '设置',
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
-          ),
-          const SizedBox(width: AppSpace.sm),
-        ],
-      ),
-      body: dictAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => const Center(
-          child: EmptyState(icon: Icons.error_outline, text: '词库加载失败，请重新打开应用'),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.pageMargin,
+                AppSpace.sm,
+                AppSpace.pageMargin,
+                0,
+              ),
+              child: Row(
+                children: [
+                  Text(
+                    kAppName,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      letterSpacing: -0.3,
+                    ).copyWith(color: p.textPrimary),
+                  ),
+                  const Spacer(),
+                  GlassIconButton(
+                    icon: Icons.settings_outlined,
+                    tooltip: '设置',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SettingsPage()),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: dictAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, _) => const Center(
+                  child: EmptyState(
+                    icon: Icons.error_outline,
+                    text: '词库加载失败，请重新打开应用',
+                  ),
+                ),
+                data: (dict) => _body(context, dict),
+              ),
+            ),
+          ],
         ),
-        data: (dict) => _body(context, dict),
       ),
     );
   }
@@ -139,7 +171,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     if (hits.isNotEmpty) {
       return ListView.builder(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xl),
+        padding: const EdgeInsets.only(top: AppSpace.sm, bottom: 120),
         itemCount: hits.length,
         itemBuilder: (context, i) => WordRow(entry: hits[i]),
       );
@@ -147,7 +179,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final similar = dict.similar(_query);
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(top: AppSpace.sm, bottom: 120),
       children: [
         EmptyState(
           icon: Icons.search_off_outlined,
@@ -161,7 +193,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Widget _homeContent(BuildContext context, Dictionary dict) {
-    final p = Palette.of(context);
     final daily = dict.dailyWord(DateTime.now());
     final history = ref.watch(historyProvider).value ?? const <String>[];
     final recent = <WordEntry>[
@@ -170,7 +201,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     ];
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(bottom: AppSpace.xl),
+      padding: const EdgeInsets.only(bottom: 120),
       children: [
         const SizedBox(height: AppSpace.lg),
         _quickActions(context, dict, daily),
@@ -198,14 +229,24 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           ),
           const SizedBox(height: AppSpace.xs),
           for (final e in recent)
-            WordRow(
-              entry: e,
-              trailing: AppIconButton(
-                icon: Icons.close,
-                tooltip: '删除这条历史',
-                color: p.textTertiary,
-                onPressed: () =>
-                    ref.read(historyProvider.notifier).remove(e.word),
+            Dismissible(
+              key: ValueKey('recent-${e.word}'),
+              direction: DismissDirection.endToStart,
+              background: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: AppSpace.pageMargin),
+                color: AppColors.danger.withValues(alpha: 0.12),
+                child: const Icon(
+                  Icons.delete_outline,
+                  size: 22,
+                  color: AppColors.danger,
+                ),
+              ),
+              onDismissed: (_) =>
+                  ref.read(historyProvider.notifier).remove(e.word),
+              child: GestureDetector(
+                onLongPress: () => _confirmRemoveRecent(e),
+                child: WordRow(entry: e),
               ),
             ),
         ],
@@ -219,18 +260,32 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     openWord(context, ref, entry);
   }
 
-  /// 四个快捷入口：统一线性图标 + 统一浅色图标底。
+  /// 四个快捷入口：圆形液态玻璃图标容器。
+  /// 翻译=离线逐词对照，词汇学习=生词本闪卡复习，均为真实功能；
+  /// 生词本/历史已有底导航，不重复占位。
   Widget _quickActions(BuildContext context, Dictionary dict, WordEntry daily) {
     final p = Palette.of(context);
     final items = <(IconData, String, VoidCallback)>[
-      (Icons.bookmark_border, '单词本', () => widget.onOpenTab(1)),
+      (
+        Icons.translate_outlined,
+        '翻译',
+        () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const TranslatePage())),
+      ),
       (
         Icons.calendar_today_outlined,
         '每日一词',
         () => openWord(context, ref, daily),
       ),
       (Icons.shuffle, '随机一词', () => _openRandom(dict)),
-      (Icons.history, '查词历史', () => widget.onOpenTab(2)),
+      (
+        Icons.school_outlined,
+        '词汇学习',
+        () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const LearnPage())),
+      ),
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
@@ -238,29 +293,24 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: [
           for (final (icon, label, onTap) in items)
             Expanded(
-              child: InkWell(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onTap,
-                borderRadius: BorderRadius.circular(AppSpace.radius),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                  child: Column(
-                    children: [
-                      Container(
+                child: Column(
+                  children: [
+                    GlassSurface(
+                      child: SizedBox(
                         width: 48,
                         height: 48,
-                        decoration: BoxDecoration(
-                          color: p.brandSoft,
-                          borderRadius: BorderRadius.circular(AppSpace.radius),
-                        ),
-                        child: Icon(icon, size: 24, color: p.brand),
+                        child: Icon(icon, size: 23, color: p.brand),
                       ),
-                      const SizedBox(height: AppSpace.sm),
-                      Text(
-                        label,
-                        style: AppType.caption.copyWith(color: p.textSecondary),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      label,
+                      style: AppType.caption.copyWith(color: p.textSecondary),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -269,7 +319,23 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  /// 每日一词：编辑式排版，分割线组织，不套大卡片。
+  void _confirmRemoveRecent(WordEntry entry) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: ListTile(
+          leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+          title: Text('删除「${entry.word}」这条历史'),
+          onTap: () {
+            ref.read(historyProvider.notifier).remove(entry.word);
+            Navigator.of(sheetContext).pop();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// 每日一词：首页标志性区域，编辑式排版 + 小型玻璃控件。
   Widget _dailyWord(BuildContext context, WordEntry entry) {
     final p = Palette.of(context);
     final favorites = ref.watch(favoritesProvider).value ?? const [];
@@ -279,6 +345,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     final (pos, senses) = entry.senseGroups.isEmpty
         ? ('', const <String>[])
         : entry.senseGroups.first;
+    final now = DateTime.now();
+    final dateLabel = '${now.month}月${now.day}日 · DAILY WORD';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.pageMargin,
@@ -286,77 +354,107 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         AppSpace.pageMargin,
         0,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Divider(height: 1, color: p.divider),
-          const SizedBox(height: AppSpace.lg),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () => openWord(context, ref, entry),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.word,
-                        style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                        ).copyWith(color: p.textPrimary),
-                      ),
-                      if (entry.phonetic != null) ...[
-                        const SizedBox(height: AppSpace.xs),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: p.divider),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              dateLabel,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 1.2,
+              ).copyWith(color: p.textTertiary),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () => openWord(context, ref, entry),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          '/${entry.phonetic}/',
-                          style: AppType.phonetic.copyWith(
-                            color: p.textSecondary,
-                          ),
+                          entry.word,
+                          style: const TextStyle(
+                            fontSize: 32,
+                            fontWeight: FontWeight.w600,
+                            height: 1.15,
+                            letterSpacing: -0.4,
+                          ).copyWith(color: p.textPrimary),
                         ),
+                        if (entry.phonetic != null) ...[
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            '/${entry.phonetic}/',
+                            style: AppType.phonetic.copyWith(
+                              color: p.textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              AppIconButton(
-                icon: Icons.volume_up_outlined,
-                tooltip: preferUk ? '英音发音' : '美音发音',
-                color: p.brand,
-                onPressed: () => ref
-                    .read(pronouncerProvider)
-                    .speak(entry.word, preferUk: preferUk, online: online),
-              ),
-              AppIconButton(
-                icon: isFavorite ? Icons.bookmark : Icons.bookmark_border,
-                tooltip: isFavorite ? '移出生词本' : '加入生词本',
-                color: isFavorite ? p.brand : p.textSecondary,
-                onPressed: () =>
-                    ref.read(favoritesProvider.notifier).toggle(entry.word),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.md),
-          Text.rich(
-            TextSpan(
-              children: [
-                if (pos.isNotEmpty)
-                  TextSpan(
-                    text: '$pos.  ',
-                    style: AppType.pos.copyWith(color: p.brand),
-                  ),
-                TextSpan(
-                  text: senses.take(4).join('；'),
-                  style: AppType.body.copyWith(color: p.textPrimary),
+                GlassIconButton(
+                  icon: Icons.volume_up_outlined,
+                  tooltip: preferUk ? '英音发音' : '美音发音',
+                  color: p.brand,
+                  size: 40,
+                  iconSize: 20,
+                  onPressed: () => ref
+                      .read(pronouncerProvider)
+                      .speak(entry.word, preferUk: preferUk, online: online),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                GlassIconButton(
+                  icon: isFavorite ? Icons.bookmark : Icons.bookmark_border,
+                  tooltip: isFavorite ? '移出生词本' : '加入生词本',
+                  color: isFavorite ? p.brand : p.textSecondary,
+                  size: 40,
+                  iconSize: 20,
+                  onPressed: () =>
+                      ref.read(favoritesProvider.notifier).toggle(entry.word),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: AppSpace.lg),
-          Divider(height: 1, color: p.divider),
-        ],
+            const SizedBox(height: AppSpace.md),
+            Text.rich(
+              TextSpan(
+                children: [
+                  if (pos.isNotEmpty)
+                    TextSpan(
+                      text: '$pos.  ',
+                      style: AppType.pos.copyWith(color: p.brand),
+                    ),
+                  TextSpan(
+                    text: senses.take(4).join('；'),
+                    style: AppType.body.copyWith(color: p.textPrimary),
+                  ),
+                ],
+              ),
+            ),
+            if (online != null && online.examples.isNotEmpty) ...[
+              const SizedBox(height: AppSpace.md),
+              Text(
+                online.examples.first,
+                style: AppType.secondary.copyWith(
+                  color: p.textSecondary,
+                  height: 1.55,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

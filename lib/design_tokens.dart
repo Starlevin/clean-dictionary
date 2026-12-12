@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// 页面与组件禁止再随手定义颜色/字号，一律从这里取。
 abstract final class AppColors {
   // 浅色
-  static const lightBackground = Color(0xFFF6F7F9);
+  static const lightBackground = Color(0xFFF5F6FA);
   static const lightSurface = Color(0xFFFFFFFF);
   static const lightTextPrimary = Color(0xFF171A21);
   static const lightTextSecondary = Color(0xFF667085);
@@ -13,14 +13,14 @@ abstract final class AppColors {
   static const lightBrand = Color(0xFF4267D5);
 
   // 深色
-  static const darkBackground = Color(0xFF111318);
-  static const darkSurface = Color(0xFF1B1E25);
-  static const darkSurfaceAlt = Color(0xFF252932);
-  static const darkTextPrimary = Color(0xFFF2F3F5);
+  static const darkBackground = Color(0xFF101217);
+  static const darkSurface = Color(0xFF191D25);
+  static const darkSurfaceAlt = Color(0xFF22262F);
+  static const darkTextPrimary = Color(0xFFF2F4F8);
   static const darkTextSecondary = Color(0xFFA1A8B5);
   static const darkTextTertiary = Color(0xFF858D9B);
-  static const darkDivider = Color(0xFF2C313B);
-  static const darkBrand = Color(0xFF87A4FF);
+  static const darkDivider = Color(0xFF2A2F3A);
+  static const darkBrand = Color(0xFF91AAFF);
 
   /// 红只用于危险操作与错误，绿只用于成功状态。
   static const danger = Color(0xFFD64545);

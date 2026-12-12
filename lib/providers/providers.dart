@@ -90,3 +90,25 @@ class PreferUkNotifier extends AsyncNotifier<bool> {
 final preferUkProvider = AsyncNotifierProvider<PreferUkNotifier, bool>(
   PreferUkNotifier.new,
 );
+
+/// 液态玻璃档位：关闭（轻量原生表面）/ 标准 / 极致。
+enum GlassQuality { off, standard, ultra }
+
+class GlassQualityNotifier extends AsyncNotifier<GlassQuality> {
+  @override
+  Future<GlassQuality> build() async {
+    final storage = await ref.watch(storageProvider.future);
+    return GlassQuality.values[storage.glassQuality.clamp(0, 2)];
+  }
+
+  Future<void> set(GlassQuality value) async {
+    final storage = await ref.read(storageProvider.future);
+    await storage.setGlassQuality(value.index);
+    state = AsyncData(value);
+  }
+}
+
+final glassQualityProvider =
+    AsyncNotifierProvider<GlassQualityNotifier, GlassQuality>(
+      GlassQualityNotifier.new,
+    );

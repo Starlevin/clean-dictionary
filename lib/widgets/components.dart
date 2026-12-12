@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../design_tokens.dart';
+import 'glass.dart';
 
 /// 共用组件：全部样式来自 design_tokens，页面不另定义。
 
@@ -137,8 +138,8 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// 查词搜索框：高 54，左搜索图标，输入后右侧清空，提交查词。
-class WordSearchField extends StatelessWidget {
+/// 查词搜索框：真液态玻璃容器，高 54、圆角 27，聚焦时玻璃加厚。
+class WordSearchField extends StatefulWidget {
   const WordSearchField({
     super.key,
     required this.controller,
@@ -157,38 +158,75 @@ class WordSearchField extends StatelessWidget {
   final double height;
 
   @override
+  State<WordSearchField> createState() => _WordSearchFieldState();
+}
+
+class _WordSearchFieldState extends State<WordSearchField> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode.addListener(_onFocus);
+  }
+
+  @override
+  void dispose() {
+    widget.focusNode.removeListener(_onFocus);
+    super.dispose();
+  }
+
+  void _onFocus() {
+    if (mounted) setState(() => _focused = widget.focusNode.hasFocus);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return SizedBox(
-      height: height,
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        onChanged: onChanged,
-        onSubmitted: onSubmitted,
-        textInputAction: TextInputAction.search,
-        autocorrect: false,
-        enableSuggestions: false,
-        style: AppType.body.copyWith(color: p.textPrimary),
-        cursorColor: p.brand,
-        decoration: InputDecoration(
-          hintText: '输入单词、短语或句子',
-          prefixIcon: Icon(Icons.search, size: 22, color: p.textTertiary),
-          suffixIcon: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) return const SizedBox.shrink();
-              return IconButton(
-                icon: Icon(Icons.close, size: 20, color: p.textTertiary),
-                tooltip: '清空输入',
-                onPressed: () {
-                  controller.clear();
-                  onChanged('');
-                  focusNode.requestFocus();
+    return AnimatedScale(
+      scale: _focused ? 1.01 : 1,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      child: GlassSurface(
+        thick: _focused,
+        borderRadius: BorderRadius.circular(widget.height / 2),
+        child: SizedBox(
+          height: widget.height,
+          child: TextField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            autofocus: widget.autofocus,
+            onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
+            textInputAction: TextInputAction.search,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: AppType.body.copyWith(color: p.textPrimary),
+            cursorColor: p.brand,
+            decoration: InputDecoration(
+              hintText: '输入单词、短语或句子',
+              hintStyle: AppType.body.copyWith(color: p.textTertiary),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              prefixIcon: Icon(Icons.search, size: 22, color: p.textTertiary),
+              suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: widget.controller,
+                builder: (context, value, _) {
+                  if (value.text.isEmpty) return const SizedBox.shrink();
+                  return IconButton(
+                    icon: Icon(Icons.close, size: 20, color: p.textTertiary),
+                    tooltip: '清空输入',
+                    onPressed: () {
+                      widget.controller.clear();
+                      widget.onChanged('');
+                      widget.focusNode.requestFocus();
+                    },
+                  );
                 },
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),

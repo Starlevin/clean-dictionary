@@ -14,6 +14,7 @@ class Storage {
   static const _kFavorites = 'favorites';
   static const _kHistory = 'history';
   static const _kPreferUk = 'prefer_uk';
+  static const _kGlassQuality = 'glass_quality';
 
   List<String> _readList(String key) {
     final raw = _prefs.getString(key);
@@ -34,6 +35,11 @@ class Storage {
   /// 英音优先（true）还是美音优先（false），默认美音。
   bool get preferUk => _prefs.getBool(_kPreferUk) ?? false;
   Future<void> setPreferUk(bool value) => _prefs.setBool(_kPreferUk, value);
+
+  /// 液态玻璃档位：0 关闭 / 1 标准 / 2 极致，默认标准。
+  int get glassQuality => _prefs.getInt(_kGlassQuality) ?? 1;
+  Future<void> setGlassQuality(int value) =>
+      _prefs.setInt(_kGlassQuality, value);
 
   Future<List<String>> toggleFavorite(String word) async {
     final list = favorites;
