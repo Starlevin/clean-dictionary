@@ -2,10 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ai/ai_config_store.dart';
 import '../ai/ai_models.dart';
+import '../appearance/appearance_config.dart';
+import '../appearance/appearance_provider.dart';
 import '../data/dictionary.dart';
 import '../data/online_api.dart';
 import '../data/storage.dart';
 import '../models/word_entry.dart';
+
+export '../appearance/appearance_config.dart';
+export '../appearance/appearance_provider.dart';
 
 /// 离线词库（启动时加载 assets）。
 final dictionaryProvider = FutureProvider<Dictionary>(
@@ -112,19 +117,36 @@ final preferUkProvider = AsyncNotifierProvider<PreferUkNotifier, bool>(
 );
 
 /// 液态玻璃档位：关闭（轻量原生表面）/ 标准 / 极致。
+/// 第四阶段起是 appearanceProvider.glassTier 的兼容视图：
+/// off->off、light/standard->standard、high/custom->ultra；
+/// 设置页旧三档开关与备份恢复经此写入外观配置。
 enum GlassQuality { off, standard, ultra }
 
 class GlassQualityNotifier extends AsyncNotifier<GlassQuality> {
   @override
   Future<GlassQuality> build() async {
-    final storage = await ref.watch(storageProvider.future);
-    return GlassQuality.values[storage.glassQuality.clamp(0, 2)];
+    final appearance = await ref.watch(appearanceProvider.future);
+    return switch (appearance.config.glassTier) {
+      GlassTier.off => GlassQuality.off,
+      GlassTier.light || GlassTier.standard => GlassQuality.standard,
+      GlassTier.high || GlassTier.custom => GlassQuality.ultra,
+    };
   }
 
   Future<void> set(GlassQuality value) async {
-    final storage = await ref.read(storageProvider.future);
-    await storage.setGlassQuality(value.index);
-    state = AsyncData(value);
+    // 等外观状态加载完再改，避免覆盖尚未读出的持久化配置。
+    await ref.read(appearanceProvider.future);
+    ref
+        .read(appearanceProvider.notifier)
+        .updateConfig(
+          (c) => c.copyWith(
+            glassTier: switch (value) {
+              GlassQuality.off => GlassTier.off,
+              GlassQuality.standard => GlassTier.standard,
+              GlassQuality.ultra => GlassTier.high,
+            },
+          ),
+        );
   }
 }
 

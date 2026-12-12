@@ -40,9 +40,26 @@ class Storage {
   Future<void> setPreferUk(bool value) => _prefs.setBool(_kPreferUk, value);
 
   /// 液态玻璃档位：0 关闭 / 1 标准 / 2 极致，默认标准。
+  /// 第四阶段起外观配置是事实来源，这里保留作旧版本迁移与备份兼容。
   int get glassQuality => _prefs.getInt(_kGlassQuality) ?? 1;
   Future<void> setGlassQuality(int value) =>
       _prefs.setInt(_kGlassQuality, value);
+
+  // ---- 外观配置与主题预设（JSON 字符串，结构见 appearance_config.dart） ----
+
+  static const _kAppearance = 'appearance_state_v1';
+  static const _kThemePresets = 'appearance_presets_v1';
+
+  /// 外观状态 JSON（config + homeLayout + activePresetName），null = 未设置。
+  String? get appearanceJson => _prefs.getString(_kAppearance);
+  Future<void> saveAppearanceJson(String json) =>
+      _prefs.setString(_kAppearance, json);
+  Future<void> clearAppearance() => _prefs.remove(_kAppearance);
+
+  /// 用户保存的主题预设列表 JSON（ThemePackage 数组）。
+  String? get themePresetsJson => _prefs.getString(_kThemePresets);
+  Future<void> saveThemePresetsJson(String json) =>
+      _prefs.setString(_kThemePresets, json);
 
   Future<List<String>> toggleFavorite(String word) async {
     final list = favorites;

@@ -55,8 +55,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
       _configId = existing.configId;
       _messages.addAll(existing.messages);
     } else {
-      _conversationId =
-          'conv-${DateTime.now().millisecondsSinceEpoch}';
+      _conversationId = 'conv-${DateTime.now().millisecondsSinceEpoch}';
       _configId = widget.template?.configId;
     }
     final initial = widget.initialPrompt?.trim();
@@ -73,8 +72,7 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
     super.dispose();
   }
 
-  AiConfig? get _config =>
-      ref.read(aiConfigsProvider).value?.byId(_configId);
+  AiConfig? get _config => ref.read(aiConfigsProvider).value?.byId(_configId);
 
   Future<void> _persist() async {
     final userMessages = _messages.where((m) => m.role == ChatRole.user);
@@ -355,9 +353,9 @@ class _AiChatPageState extends ConsumerState<AiChatPage> {
             ),
             const SizedBox(height: AppSpace.lg),
             FilledButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const AiSettingsPage()),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const AiSettingsPage())),
               child: const Text('配置 AI 服务'),
             ),
           ],

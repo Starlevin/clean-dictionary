@@ -6,6 +6,7 @@ import '../data/platform_files.dart';
 import '../design_tokens.dart';
 import '../providers/providers.dart';
 import 'ai_settings_page.dart';
+import 'appearance_lab_page.dart';
 import 'prompt_manager_page.dart';
 
 /// 设置页：发音偏好、清除历史、关于。
@@ -22,6 +23,23 @@ class SettingsPage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: AppSpace.xl),
         children: [
+          _groupTitle(context, '外观'),
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: Text(
+              '外观与个性化',
+              style: AppType.body.copyWith(color: p.textPrimary),
+            ),
+            subtitle: Text(
+              '预设、主题色、壁纸、液态玻璃、导航、字体与首页布局',
+              style: AppType.caption.copyWith(color: p.textSecondary),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AppearanceLabPage()),
+            ),
+          ),
+          const SizedBox(height: AppSpace.sectionGap),
           _groupTitle(context, '发音'),
           Padding(
             padding: const EdgeInsets.symmetric(
@@ -115,9 +133,9 @@ class SettingsPage extends ConsumerWidget {
               style: AppType.caption.copyWith(color: p.textSecondary),
             ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AiSettingsPage()),
-            ),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const AiSettingsPage())),
           ),
           ListTile(
             leading: const Icon(Icons.bolt_outlined),
@@ -223,7 +241,9 @@ class SettingsPage extends ConsumerWidget {
     final picked = await PlatformFiles.pickTextFile();
     if (picked == null || !context.mounted) return;
     final result = parseImport(picked.content, fileName: picked.name);
-    final added = await ref.read(favoritesProvider.notifier).merge(result.words);
+    final added = await ref
+        .read(favoritesProvider.notifier)
+        .merge(result.words);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

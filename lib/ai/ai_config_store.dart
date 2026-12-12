@@ -10,7 +10,8 @@ class AiKeyStore {
 
   static String _keyFor(String configId) => 'ai_api_key_$configId';
 
-  Future<String?> read(String configId) => _storage.read(key: _keyFor(configId));
+  Future<String?> read(String configId) =>
+      _storage.read(key: _keyFor(configId));
 
   Future<void> write(String configId, String apiKey) =>
       _storage.write(key: _keyFor(configId), value: apiKey);

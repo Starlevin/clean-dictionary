@@ -138,10 +138,9 @@ ImportParseResult parseImport(String content, {String? fileName}) {
   if (name.endsWith('.csv')) return parseImportCsv(content);
   if (name.endsWith('.txt')) return parseImportTxt(content);
   // 无扩展名时看首行是否像 CSV（带逗号且首列为英文词）
-  final firstLine = content.split('\n').firstWhere(
-    (l) => l.trim().isNotEmpty,
-    orElse: () => '',
-  );
+  final firstLine = content
+      .split('\n')
+      .firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
   return firstLine.contains(',')
       ? parseImportCsv(content)
       : parseImportTxt(content);

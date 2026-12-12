@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../appearance/appearance_scope.dart';
 import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../pages/detail_page.dart';
@@ -50,9 +51,11 @@ class WordRow extends ConsumerWidget {
                         entry.word,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppType.wordInline.copyWith(
-                          color: p.textPrimary,
-                        ),
+                        style:
+                            AppearanceScope.maybeOf(context)?.wordStyle(
+                              AppType.wordInline.copyWith(color: p.textPrimary),
+                            ) ??
+                            AppType.wordInline.copyWith(color: p.textPrimary),
                       ),
                       const SizedBox(height: 2),
                       Text(

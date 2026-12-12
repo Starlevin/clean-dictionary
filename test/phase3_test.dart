@@ -44,16 +44,15 @@ void main() {
       );
       expect(InputRouter.classify('帮我润色这段作文'), InputKind.question);
       expect(
-        InputRouter.classify('What is the difference between affect and effect?'),
+        InputRouter.classify(
+          'What is the difference between affect and effect?',
+        ),
         InputKind.question,
       );
     });
 
     test('手动模式优先', () {
-      expect(
-        InputRouter.resolve('abandon', InputMode.ai),
-        InputKind.question,
-      );
+      expect(InputRouter.resolve('abandon', InputMode.ai), InputKind.question);
       expect(
         InputRouter.resolve('放弃', InputMode.dictionary),
         InputKind.chinese,
@@ -115,7 +114,11 @@ void main() {
 
     test('导出 CSV 可回导入', () {
       final csv = exportFavoritesCsv(const [
-        WordEntry(word: 'abandon', translation: 'vt. 放弃, 抛弃', phonetic: 'əˈbændən'),
+        WordEntry(
+          word: 'abandon',
+          translation: 'vt. 放弃, 抛弃',
+          phonetic: 'əˈbændən',
+        ),
       ]);
       expect(parseImportCsv(csv).words, ['abandon']);
     });
@@ -174,10 +177,7 @@ void main() {
 
   group('AI SSE 解析', () {
     test('OpenAI-compatible 增量', () {
-      expect(
-        openAiDeltaText('{"choices":[{"delta":{"content":"你好"}}]}'),
-        '你好',
-      );
+      expect(openAiDeltaText('{"choices":[{"delta":{"content":"你好"}}]}'), '你好');
       expect(openAiDeltaText('{"choices":[]}'), isNull);
       expect(openAiDeltaText('not json'), isNull);
     });
@@ -232,15 +232,13 @@ void main() {
         ),
         'test-key',
       );
-      final chunks = await client
-          .streamChat([
-            ChatMessage(
-              role: ChatRole.user,
-              content: 'hi',
-              createdAt: DateTime.now(),
-            ),
-          ])
-          .toList();
+      final chunks = await client.streamChat([
+        ChatMessage(
+          role: ChatRole.user,
+          content: 'hi',
+          createdAt: DateTime.now(),
+        ),
+      ]).toList();
       expect(chunks.join(), '你好');
     });
 

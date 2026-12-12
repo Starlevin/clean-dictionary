@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 /// - pickTextFile：系统文件选择器（ACTION_OPEN_DOCUMENT）读文本文件
 /// - saveTextFile：系统保存对话框（ACTION_CREATE_DOCUMENT）写文本文件
 /// - shareText：系统分享
+/// - pickWallpaperImage：系统图片选择器，复制到应用目录返回路径
 /// - recognizeSpeech：系统语音识别（RecognizerIntent），返回识别文本
 ///
 /// 非 Android / 通道不可用时返回 null，调用方给出提示，不假装成功。
@@ -56,6 +57,18 @@ abstract final class PlatformFiles {
       return false;
     } on MissingPluginException {
       return false;
+    }
+  }
+
+  /// 系统图片选择器选壁纸：原生侧把图片复制到应用目录，
+  /// 返回应用内绝对路径；用户取消或平台不支持时返回 null。
+  static Future<String?> pickWallpaperImage() async {
+    try {
+      return await _channel.invokeMethod<String>('pickImage');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
     }
   }
 

@@ -101,7 +101,8 @@ String? geminiDeltaText(String payload) {
 
 abstract class _BaseClient implements AiClient {
   _BaseClient(this.config, this.apiKey, {Dio? dio})
-    : _dio = dio ?? Dio(BaseOptions(connectTimeout: const Duration(seconds: 20)));
+    : _dio =
+          dio ?? Dio(BaseOptions(connectTimeout: const Duration(seconds: 20)));
 
   final AiConfig config;
   final String apiKey;
@@ -130,7 +131,10 @@ abstract class _BaseClient implements AiClient {
       final status = response.statusCode ?? 0;
       final stream = response.data!.stream;
       if (status < 200 || status >= 300) {
-        final text = await stream.map((c) => c.toList()).transform(utf8.decoder).join();
+        final text = await stream
+            .map((c) => c.toList())
+            .transform(utf8.decoder)
+            .join();
         throw AiException(_friendlyError(status, text));
       }
       await for (final payload in sseDataPayloads(stream)) {
@@ -193,8 +197,7 @@ class _OpenAiCompatibleClient extends _BaseClient {
     'model': config.model,
     'stream': true,
     'messages': [
-      for (final m in messages)
-        {'role': m.role.name, 'content': m.content},
+      for (final m in messages) {'role': m.role.name, 'content': m.content},
     ],
   };
 

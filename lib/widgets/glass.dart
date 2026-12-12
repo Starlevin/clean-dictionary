@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/icons/icons.dart' as prism;
 import 'package:prism_ui/prism_ui.dart' as prism;
 
+import '../appearance/appearance_scope.dart';
 import '../design_tokens.dart';
 import '../providers/providers.dart';
 
@@ -10,12 +11,19 @@ import '../providers/providers.dart';
 /// packages/prism_ui/shaders/liquid_glass.frag 做背景采样、边缘折射与高光），
 /// 这里只做主题参数与档位适配，不用 BackdropFilter 冒充。
 ///
-/// 档位：off = 轻量原生表面；standard / ultra = prism_ui 的
-/// LiquidGlassQuality.standard / .ultra，由 LiquidGlassScope 下发。
+/// 档位（AppearanceConfig.glassTier）：
+/// off = 轻量原生表面；light/standard = prism standard 质量；
+/// high/custom = prism ultra 质量（custom 用高级参数），
+/// 由 main 的 LiquidGlassScope 下发开关与质量。
 
-/// 给 prism 组件用的主题：色值与 design_tokens 同源，深浅独立配置。
-prism.ThemeData prismTheme(Brightness brightness, {String? fontFamily}) {
-  final p = brightness == Brightness.dark ? Palette.dark : Palette.light;
+/// 给 prism 组件用的主题：色值与配置派生色板同源，深浅独立配置。
+prism.ThemeData prismTheme(
+  Brightness brightness, {
+  String? fontFamily,
+  Palette? palette,
+}) {
+  final p =
+      palette ?? (brightness == Brightness.dark ? Palette.dark : Palette.light);
   final scheme = prism.ColorScheme(
     brightness: brightness,
     primary: p.brand,
@@ -53,35 +61,59 @@ prism.ThemeData prismTheme(Brightness brightness, {String? fontFamily}) {
   );
 }
 
-/// 玻璃样式：透明度/折射/高光/染色按主题独立给。
-prism.LiquidGlassStyle glassStyle(BuildContext context, {bool thick = false}) {
+/// 玻璃样式：档位决定参数集（见 effectiveGlassParams），
+/// 高级参数映射：glassOpacity->tint alpha、refraction->refraction、
+/// blur->blur、thickness->bevel、rimHighlight->rim、
+/// dispersion->dispersion、tintColor->tint 色。
+/// contrast/saturation/rimWidth 等按深浅主题独立给（prism 调校值）。
+/// [config] 为 null 时从 AppearanceScope 读，再缺省用默认配置；
+/// [tierOverride] 供自动降级后的实际档位使用。
+prism.LiquidGlassStyle glassStyle(
+  BuildContext context, {
+  bool thick = false,
+  AppearanceConfig? config,
+  GlassTier? tierOverride,
+}) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   final p = Palette.of(context);
+  final cfg = config ?? AppearanceScope.configOf(context);
+  final effective = tierOverride == null
+      ? cfg
+      : cfg.copyWith(glassTier: tierOverride);
+  final params =
+      effectiveGlassParams(effective) ??
+      effectiveGlassParams(AppearanceConfig.defaults)!;
+  final tintBase = cfg.tintColor != null
+      ? Color(cfg.tintColor!)
+      : (dark ? p.surface : Colors.white);
+  final opacity = (params.opacity + (thick ? 0.12 : 0)).clamp(0.0, 0.97);
   if (dark) {
     return prism.LiquidGlassStyle(
-      tint: p.surface.withValues(alpha: thick ? 0.66 : 0.52),
+      tint: tintBase.withValues(alpha: opacity),
       contrast: -0.4,
-      blur: 2.5,
-      refraction: thick ? 72 : 60,
-      bevel: thick ? 24 : 20,
+      blur: params.blur,
+      refraction: params.refraction + (thick ? 12 : 0),
+      bevel: params.thickness + (thick ? 4 : 0),
       saturation: 2.2,
-      rim: 0.34,
+      rim: params.rimHighlight * 0.8,
       rimWidth: 1.2,
       rimTail: 0.17,
       rimFocus: 1,
       rimAdded: 0.38,
+      dispersion: params.dispersion,
       hairlineSide: 0.75,
     );
   }
   return prism.LiquidGlassStyle(
-    tint: Colors.white.withValues(alpha: thick ? 0.62 : 0.5),
+    tint: tintBase.withValues(alpha: opacity),
     contrast: 0.4,
-    blur: 2.5,
-    refraction: thick ? 72 : 60,
-    bevel: thick ? 24 : 20,
+    blur: params.blur,
+    refraction: params.refraction + (thick ? 12 : 0),
+    bevel: params.thickness + (thick ? 4 : 0),
     saturation: 1.7,
-    rim: 0.5,
+    rim: params.rimHighlight * 1.2,
     rimWidth: 1.2,
+    dispersion: params.dispersion,
     hairlineSide: 0.6,
   );
 }
@@ -106,34 +138,61 @@ class GlassSurface extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final quality =
-        ref.watch(glassQualityProvider).value ?? GlassQuality.standard;
+    final appearance = ref.watch(appearanceStateProvider);
+    final config = appearance.config;
+    final tier = appearance.effectiveGlassTier;
     final p = Palette.of(context);
-    if (quality == GlassQuality.off) {
+    // 未指定半径时用配置默认圆角（默认 24，现有圆形按钮仍为正圆）。
+    final radius = borderRadius ?? BorderRadius.circular(config.cornerRadius);
+    if (tier == GlassTier.off) {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: p.surface,
-          borderRadius: borderRadius ?? BorderRadius.circular(999),
+          borderRadius: radius,
           border: Border.all(color: p.divider),
+          boxShadow: config.shadowStrength <= 0
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(
+                      alpha:
+                          (Theme.of(context).brightness == Brightness.dark
+                              ? 0.18
+                              : 0.05) *
+                          config.shadowStrength,
+                    ),
+                    blurRadius: 10 * config.shadowStrength,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
         ),
         child: child,
       );
     }
     return prism.LiquidGlass(
-      style: glassStyle(context, thick: thick),
-      borderRadius: borderRadius,
+      style: glassStyle(
+        context,
+        thick: thick,
+        config: config,
+        tierOverride: tier,
+      ),
+      borderRadius: radius,
       pressed: pressed,
-      shadows: [
-        BoxShadow(
-          color: Colors.black.withValues(
-            alpha: Theme.of(context).brightness == Brightness.dark
-                ? 0.22
-                : 0.06,
-          ),
-          blurRadius: 14,
-          offset: const Offset(0, 4),
-        ),
-      ],
+      shadows: config.shadowStrength <= 0
+          ? const []
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(
+                  alpha:
+                      (Theme.of(context).brightness == Brightness.dark
+                          ? 0.22
+                          : 0.06) *
+                      config.shadowStrength,
+                ),
+                blurRadius: 14 * config.shadowStrength,
+                offset: Offset(0, 4 * config.shadowStrength),
+              ),
+            ],
       child: child,
     );
   }
@@ -168,6 +227,10 @@ class _GlassIconButtonState extends State<GlassIconButton> {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final scope = AppearanceScope.maybeOf(context);
+    final spring = scope?.config.springStrength ?? 0.5;
+    final reduceMotion =
+        scope?.reduceMotionActive ?? MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
       label: widget.tooltip,
@@ -177,15 +240,23 @@ class _GlassIconButtonState extends State<GlassIconButton> {
         onTapCancel: () => setState(() => _pressed = false),
         onTapUp: (_) => setState(() => _pressed = false),
         onTap: widget.onPressed,
-        child: GlassSurface(
-          pressed: _pressed,
-          child: SizedBox(
-            width: widget.size,
-            height: widget.size,
-            child: Icon(
-              widget.icon,
-              size: widget.iconSize,
-              color: widget.color ?? p.textPrimary,
+        // 弹簧强度：越强回弹越快、过冲越明显；减少动态时无动画。
+        child: AnimatedScale(
+          scale: _pressed ? 1 - 0.04 - 0.06 * spring : 1,
+          duration: reduceMotion
+              ? Duration.zero
+              : Duration(milliseconds: (280 - 160 * spring).round()),
+          curve: spring > 0.66 ? Curves.easeOutBack : Curves.easeOutCubic,
+          child: GlassSurface(
+            pressed: _pressed,
+            child: SizedBox(
+              width: widget.size,
+              height: widget.size,
+              child: Icon(
+                widget.icon,
+                size: widget.iconSize,
+                color: widget.color ?? p.textPrimary,
+              ),
             ),
           ),
         ),

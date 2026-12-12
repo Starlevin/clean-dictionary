@@ -53,9 +53,7 @@ class AiSettingsPage extends ConsumerWidget {
                 state?.defaultId == config.id
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
-                color: state?.defaultId == config.id
-                    ? p.brand
-                    : p.textTertiary,
+                color: state?.defaultId == config.id ? p.brand : p.textTertiary,
               ),
               title: Text(
                 config.name,
@@ -82,9 +80,7 @@ class AiSettingsPage extends ConsumerWidget {
 
   void _editConfig(BuildContext context, WidgetRef ref, AiConfig? existing) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => _AiConfigEditPage(existing: existing),
-      ),
+      MaterialPageRoute(builder: (_) => _AiConfigEditPage(existing: existing)),
     );
   }
 }
@@ -160,8 +156,7 @@ class _AiConfigEditPageState extends ConsumerState<_AiConfigEditPage> {
     setState(() => _saving = true);
     final existing = widget.existing;
     final config = AiConfig(
-      id: existing?.id ??
-          'ai-${DateTime.now().millisecondsSinceEpoch}',
+      id: existing?.id ?? 'ai-${DateTime.now().millisecondsSinceEpoch}',
       name: name,
       type: _type,
       baseUrl: baseUrl,

@@ -55,6 +55,34 @@ class Palette {
   /// 品牌色低透明底：图标底、选中态、标签底。
   final Color brandSoft;
 
+  @override
+  bool operator ==(Object other) =>
+      other is Palette &&
+      other.background == background &&
+      other.surface == surface &&
+      other.surfaceAlt == surfaceAlt &&
+      other.textPrimary == textPrimary &&
+      other.textSecondary == textSecondary &&
+      other.textTertiary == textTertiary &&
+      other.divider == divider &&
+      other.brand == brand &&
+      other.onBrand == onBrand &&
+      other.brandSoft == brandSoft;
+
+  @override
+  int get hashCode => Object.hash(
+    background,
+    surface,
+    surfaceAlt,
+    textPrimary,
+    textSecondary,
+    textTertiary,
+    divider,
+    brand,
+    onBrand,
+    brandSoft,
+  );
+
   static const light = Palette(
     background: AppColors.lightBackground,
     surface: AppColors.lightSurface,
@@ -81,8 +109,120 @@ class Palette {
     brandSoft: Color(0xFF232C47),
   );
 
-  static Palette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  /// OLED 纯黑：背景纯黑，表面近黑，其余沿用深色板。
+  static const oled = Palette(
+    background: Color(0xFF000000),
+    surface: Color(0xFF0B0B0E),
+    surfaceAlt: Color(0xFF16161C),
+    textPrimary: AppColors.darkTextPrimary,
+    textSecondary: AppColors.darkTextSecondary,
+    textTertiary: AppColors.darkTextTertiary,
+    divider: Color(0xFF23232B),
+    brand: AppColors.darkBrand,
+    onBrand: Color(0xFF10182E),
+    brandSoft: Color(0xFF1B2340),
+  );
+
+  Palette copyWith({
+    Color? background,
+    Color? surface,
+    Color? surfaceAlt,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? textTertiary,
+    Color? divider,
+    Color? brand,
+    Color? onBrand,
+    Color? brandSoft,
+  }) {
+    return Palette(
+      background: background ?? this.background,
+      surface: surface ?? this.surface,
+      surfaceAlt: surfaceAlt ?? this.surfaceAlt,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      textTertiary: textTertiary ?? this.textTertiary,
+      divider: divider ?? this.divider,
+      brand: brand ?? this.brand,
+      onBrand: onBrand ?? this.onBrand,
+      brandSoft: brandSoft ?? this.brandSoft,
+    );
+  }
+
+  /// 由种子色（自定义主题色 / 系统动态色 / 壁纸主色）派生整套色板：
+  /// 品牌色按亮度校正到可读区间，背景/表面/分割线只带极淡的种子色相，
+  /// 文字色保持默认以保证对比度。[oled] 时背景强制纯黑。
+  factory Palette.fromSeed(
+    Color seed, {
+    required Brightness brightness,
+    bool oled = false,
+  }) {
+    final dark = brightness == Brightness.dark;
+    final base = oled ? Palette.oled : (dark ? Palette.dark : Palette.light);
+    final hsl = HSLColor.fromColor(seed);
+    // 近灰种子（饱和度太低）不强行染色，品牌色回退默认。
+    if (hsl.saturation < 0.08) return base;
+    final brandHsl = hsl
+        .withSaturation(hsl.saturation.clamp(0.35, 0.85).toDouble())
+        .withLightness(
+          dark
+              ? hsl.lightness.clamp(0.62, 0.78).toDouble()
+              : hsl.lightness.clamp(0.32, 0.48).toDouble(),
+        );
+    final brand = brandHsl.toColor();
+    Color tint(Color c, double amount) =>
+        Color.lerp(c, hsl.withLightness(dark ? 0.5 : 0.55).toColor(), amount)!;
+    return base.copyWith(
+      background: oled ? const Color(0xFF000000) : tint(base.background, 0.05),
+      surface: tint(base.surface, dark ? 0.06 : 0.03),
+      surfaceAlt: tint(base.surfaceAlt, 0.08),
+      divider: tint(base.divider, 0.10),
+      brand: brand,
+      onBrand: brand.computeLuminance() > 0.45
+          ? const Color(0xFF10182E)
+          : Colors.white,
+      brandSoft: Color.lerp(base.surface, brand, dark ? 0.22 : 0.14)!,
+    );
+  }
+
+  /// 优先取主题里注册的配置派生色板（appTheme 注入），
+  /// 没有时按亮度回退默认浅/深色板。
+  static Palette of(BuildContext context) {
+    final ext = Theme.of(context).extension<PaletteThemeExtension>();
+    if (ext != null) return ext.palette;
+    return Theme.of(context).brightness == Brightness.dark ? dark : light;
+  }
+}
+
+/// 把配置派生的 Palette 注册进 ThemeData，Palette.of 据此取色。
+class PaletteThemeExtension extends ThemeExtension<PaletteThemeExtension> {
+  const PaletteThemeExtension(this.palette);
+
+  final Palette palette;
+
+  @override
+  PaletteThemeExtension copyWith({Palette? palette}) =>
+      PaletteThemeExtension(palette ?? this.palette);
+
+  @override
+  PaletteThemeExtension lerp(PaletteThemeExtension? other, double t) {
+    if (other == null) return this;
+    Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    return PaletteThemeExtension(
+      Palette(
+        background: mix(palette.background, other.palette.background),
+        surface: mix(palette.surface, other.palette.surface),
+        surfaceAlt: mix(palette.surfaceAlt, other.palette.surfaceAlt),
+        textPrimary: mix(palette.textPrimary, other.palette.textPrimary),
+        textSecondary: mix(palette.textSecondary, other.palette.textSecondary),
+        textTertiary: mix(palette.textTertiary, other.palette.textTertiary),
+        divider: mix(palette.divider, other.palette.divider),
+        brand: mix(palette.brand, other.palette.brand),
+        onBrand: mix(palette.onBrand, other.palette.onBrand),
+        brandSoft: mix(palette.brandSoft, other.palette.brandSoft),
+      ),
+    );
+  }
 }
 
 /// 字号与字重规范。正文 400，标题 500/600，不用 700+，不加中文字符间距。

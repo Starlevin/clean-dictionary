@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../appearance/appearance_scope.dart';
 import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../providers/providers.dart';
@@ -51,7 +52,16 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     final isFavorite = favorites.contains(entry.word);
     final online = ref.watch(onlineEntryProvider(entry.word)).value;
 
+    final scope = AppearanceScope.maybeOf(context);
+    // 详情背景：solid 用独立纯色；wallpaper 透明透出壁纸层；
+    // follow 用主题脚手架背景（null）。
+    final detailBg = switch (scope?.config.detailBackground) {
+      DetailBackground.solid => scope!.detailBackgroundColor,
+      DetailBackground.wallpaper => Colors.transparent,
+      _ => null,
+    };
     return Scaffold(
+      backgroundColor: detailBg,
       body: Stack(
         children: [
           Positioned.fill(
@@ -137,7 +147,11 @@ class _DetailPageState extends ConsumerState<DetailPage> {
       children: [
         Text(
           entry.word,
-          style: AppType.wordTitle.copyWith(color: p.textPrimary),
+          style:
+              AppearanceScope.maybeOf(
+                context,
+              )?.wordStyle(AppType.wordTitle.copyWith(color: p.textPrimary)) ??
+              AppType.wordTitle.copyWith(color: p.textPrimary),
         ),
         const SizedBox(height: AppSpace.md),
         _phonetics(context, entry, online),
@@ -168,19 +182,33 @@ class _DetailPageState extends ConsumerState<DetailPage> {
               Expanded(
                 child: Text(
                   senses.join('；'),
-                  style: AppType.body.copyWith(color: p.textPrimary),
+                  style: AppType.body.copyWith(
+                    color: p.textPrimary,
+                    height:
+                        AppearanceScope.maybeOf(context)?.config.lineHeight ??
+                        1.5,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
+          // 释义条目间距由外观配置 definitionSpacing 决定。
+          SizedBox(
+            height:
+                AppearanceScope.maybeOf(context)?.config.definitionSpacing ??
+                AppSpace.md,
+          ),
         ],
         if (online != null && online.examples.isNotEmpty) ...[
           _section(context, '例句'),
           for (final example in online.examples) ...[
             Text(
               example,
-              style: AppType.body.copyWith(color: p.textPrimary, height: 1.55),
+              style:
+                  AppearanceScope.maybeOf(context)?.enStyle(
+                    AppType.body.copyWith(color: p.textPrimary, height: 1.55),
+                  ) ??
+                  AppType.body.copyWith(color: p.textPrimary, height: 1.55),
             ),
             const SizedBox(height: AppSpace.md),
           ],
@@ -246,10 +274,17 @@ class _DetailPageState extends ConsumerState<DetailPage> {
           if (_showEnglish)
             Text(
               entry.definition!,
-              style: AppType.bodySmall.copyWith(
-                color: p.textSecondary,
-                height: 1.6,
-              ),
+              style:
+                  AppearanceScope.maybeOf(context)?.enStyle(
+                    AppType.bodySmall.copyWith(
+                      color: p.textSecondary,
+                      height: 1.6,
+                    ),
+                  ) ??
+                  AppType.bodySmall.copyWith(
+                    color: p.textSecondary,
+                    height: 1.6,
+                  ),
             ),
         ],
       ],

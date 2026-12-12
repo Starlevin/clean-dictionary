@@ -14,8 +14,7 @@ extension AiProviderTypeInfo on AiProviderType {
   String get defaultBaseUrl => switch (this) {
     AiProviderType.openAiCompatible => 'https://api.openai.com/v1',
     AiProviderType.anthropic => 'https://api.anthropic.com',
-    AiProviderType.gemini =>
-      'https://generativelanguage.googleapis.com/v1beta',
+    AiProviderType.gemini => 'https://generativelanguage.googleapis.com/v1beta',
   };
 
   String get defaultModel => switch (this) {
@@ -158,8 +157,36 @@ class Conversation {
   );
 }
 
-/// 快捷提示词模板。{input} 占位符会被当前输入替换；
-/// 没有占位符时，用户输入会附在模板之后。
+/// 提示词模板变量（渲染时替换，管理页有说明）：
+/// - {input}：用户当前输入原文；
+/// - {word}：输入中的单词（多词输入取第一个词）；
+/// - {sentence}：输入的整句（与 input 相同，语义更明确）；
+/// - {language}：回答语言，默认「中文」；
+/// - {level}：讲解难度，默认「通用」。
+abstract final class PromptVariables {
+  static const input = 'input';
+  static const word = 'word';
+  static const sentence = 'sentence';
+  static const language = 'language';
+  static const level = 'level';
+
+  static const all = [input, word, sentence, language, level];
+
+  static const descriptionsZh = {
+    input: '用户当前输入原文',
+    word: '输入中的单词（多词时取第一个）',
+    sentence: '输入的整句',
+    language: '回答语言（默认中文）',
+    level: '讲解难度（默认通用）',
+  };
+
+  static const defaultLanguage = '中文';
+  static const defaultLevel = '通用';
+}
+
+/// 快捷提示词模板。{input}/{word}/{sentence}/{language}/{level}
+/// 占位符在渲染时替换（见 [PromptVariables]）；
+/// 没有任何占位符时，用户输入会附在模板之后。
 class PromptTemplate {
   const PromptTemplate({
     required this.id,
@@ -181,12 +208,46 @@ class PromptTemplate {
   /// 该提示词默认使用的 AI 配置 id（可为空，跟随默认）。
   final String? configId;
 
-  String render(String input) {
+  /// 模板里实际用到的变量名（不含花括号）。
+  Set<String> get usedVariables => {
+    for (final name in PromptVariables.all)
+      if (template.contains('{$name}')) name,
+  };
+
+  /// 是否需要用户输入（用了 input/word/sentence 任一变量）。
+  bool get needsInput =>
+      template.contains('{input}') ||
+      template.contains('{word}') ||
+      template.contains('{sentence}');
+
+  /// 渲染：替换全部已知变量。未显式传的变量按输入推导：
+  /// word 取输入第一个词，sentence 取输入原文，
+  /// language/level 用默认值。无任何占位符时把输入附在模板之后
+  /// （保持旧行为）。
+  String render(
+    String input, {
+    String? word,
+    String? sentence,
+    String language = PromptVariables.defaultLanguage,
+    String level = PromptVariables.defaultLevel,
+  }) {
     final trimmed = input.trim();
-    if (template.contains('{input}')) {
-      return template.replaceAll('{input}', trimmed);
+    final values = <String, String>{
+      PromptVariables.input: trimmed,
+      PromptVariables.word:
+          word ?? (trimmed.isEmpty ? '' : trimmed.split(RegExp(r'\s+')).first),
+      PromptVariables.sentence: sentence ?? trimmed,
+      PromptVariables.language: language,
+      PromptVariables.level: level,
+    };
+    if (usedVariables.isEmpty) {
+      return trimmed.isEmpty ? template : '$template\n\n$trimmed';
     }
-    return trimmed.isEmpty ? template : '$template\n\n$trimmed';
+    var result = template;
+    for (final entry in values.entries) {
+      result = result.replaceAll('{${entry.key}}', entry.value);
+    }
+    return result;
   }
 
   PromptTemplate copyWith({
