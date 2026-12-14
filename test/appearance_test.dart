@@ -75,12 +75,13 @@ void main() {
       const layout = HomeLayoutConfig(
         preset: HomePreset.classic,
         modules: [
-          HomeModuleConfig(id: HomeModuleId.dailyWord),
+          HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
           HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
           HomeModuleConfig(id: HomeModuleId.recent),
-          HomeModuleConfig(id: HomeModuleId.prompts),
+          // 基础版无提示词模块：sanitized 强制隐藏，往返以隐藏为准。
+          HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
           HomeModuleConfig(id: HomeModuleId.quickActions),
-          HomeModuleConfig(id: HomeModuleId.progress),
+          HomeModuleConfig(id: HomeModuleId.progress, visible: false),
         ],
         quickActions: [QuickActionIds.learn, QuickActionIds.translate],
         dailyWordSize: DailyWordSize.large,
@@ -135,7 +136,7 @@ void main() {
         'useDynamicColor': 'yes',
         'brandColor': '#3366CC',
       });
-      expect(config.themeMode, AppThemeMode.system);
+      expect(config.themeMode, AppThemeMode.oled); // 非法值回退新默认 OLED
       expect(config.glassTier, GlassTier.standard);
       expect(config.fontScale, 1);
       expect(config.useDynamicColor, isFalse);
@@ -218,7 +219,7 @@ void main() {
 
   group('主题包校验', () {
     Map<String, dynamic> validPackage() =>
-        jsonDecode(jsonEncode(AppearancePresets.ai().toJson()))
+        jsonDecode(jsonEncode(AppearancePresets.classic().toJson()))
             as Map<String, dynamic>;
 
     test('含个人信息字段被拒绝（任意嵌套）', () {
@@ -292,8 +293,16 @@ void main() {
   });
 
   group('预设完整性', () {
-    test('四套预设参数合法、模块齐全、密度同步', () {
-      for (final preset in HomePreset.values) {
+    test('三套预设参数合法、模块齐全、密度同步（旧 AI 预设迁移经典）', () {
+      expect(
+        AppearancePresets.packageFor(HomePreset.ai).homeLayout.preset,
+        HomePreset.classic,
+      );
+      for (final preset in [
+        HomePreset.classic,
+        HomePreset.wallpaperGlass,
+        HomePreset.paper,
+      ]) {
         final pkg = AppearancePresets.packageFor(preset);
         expect(pkg.name, isNotEmpty);
         expect(pkg.config, pkg.config.sanitized());
@@ -327,9 +336,10 @@ void main() {
       expect(wg.config.useWallpaperColor, isTrue);
 
       expect(AppearancePresets.classic().config.density, UiDensity.compact);
+      // 旧 AI 预设迁移为经典，首模块为快捷入口。
       expect(
-        AppearancePresets.ai().homeLayout.modules.first.id,
-        HomeModuleId.welcome,
+        AppearancePresets.packageFor(HomePreset.ai).homeLayout.modules.first.id,
+        HomeModuleId.quickActions,
       );
     });
 

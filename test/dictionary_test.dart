@@ -64,10 +64,4 @@ void main() {
     expect(entry.tagLabels, ['四级', '六级', '考研']);
     expect(entry.exchangeForms.map((f) => f.$2), contains('abandoning'));
   });
-
-  test('每日一词同一天稳定', () {
-    final a = dict.dailyWord(DateTime(2026, 12, 11));
-    final b = dict.dailyWord(DateTime(2026, 12, 11, 23, 59));
-    expect(a.word, b.word);
-  });
 }

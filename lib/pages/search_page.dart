@@ -1,30 +1,29 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../ai/ai_models.dart';
 import '../app_name.dart';
-import '../appearance/appearance_scope.dart';
+import '../data/attachments.dart';
 import '../data/dictionary.dart';
+import '../data/greeting.dart';
 import '../data/input_router.dart';
-import '../data/platform_files.dart';
 import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../providers/providers.dart';
 import '../widgets/components.dart';
 import '../widgets/glass.dart';
 import '../widgets/word_row.dart';
-import 'ai_chat_page.dart';
+import 'appearance_lab_page.dart';
+import 'attachment_panel.dart';
 import 'learn_page.dart';
-import 'prompt_manager_page.dart';
 import 'settings_page.dart';
 import 'translate_page.dart';
 
-/// 查词首页（第三阶段）：ChatGPT/Claude 式统一智能输入区 +
-/// 专业词典布局。空闲时显示欢迎标题与快捷提示词卡片；
-/// 开始输入自动切换为紧凑查词布局（实时联想/汉英结果/路由入口）。
-/// 普通查词完全离线，不增加操作步骤。
+/// 查词首页（简洁版）：问候短句 + 输入框为视觉中心 + 最多四个快捷入口，
+/// 最近查询折叠；开始输入切换为紧凑查词布局
+/// （实时联想/汉英结果/短语入口）。全部离线。
 class SearchPage extends ConsumerStatefulWidget {
   const SearchPage({super.key, required this.onOpenTab});
 
@@ -37,14 +36,109 @@ class SearchPage extends ConsumerStatefulWidget {
 
 class _SearchPageState extends ConsumerState<SearchPage> {
   final _controller = TextEditingController();
-  final _focusNode = FocusNode();
+
+  /// 物理回车直接提交（单词/短语/中文/长句均按路由），
+  /// Shift+回车换行（长句逐词对照的换行路径保留）；
+  /// 中文 IME 组词中不拦截，回车先确认组词。
+  /// 多行 TextField 默认回车只换行不触发 onSubmitted，
+  /// 故在焦点层拦截；不触碰 EditableText 本身，
+  /// 首字键盘修复（稳定 key）不受影响。
+  late final _focusNode = FocusNode(onKeyEvent: _onKeyEvent);
+
+  KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.enter &&
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) {
+      return KeyEventResult.ignored;
+    }
+    final composing = _controller.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      // Shift+回车换行（长句逐词对照输入路径）：亲自在光标处
+      // 插入换行，不依赖平台文本编辑快捷键是否绑定。
+      final value = _controller.value;
+      final selection = value.selection;
+      final start = selection.isValid ? selection.start : value.text.length;
+      final end = selection.isValid ? selection.end : value.text.length;
+      final text = value.text.replaceRange(start, end, '\n');
+      _controller.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: start + 1),
+      );
+      setState(() => _query = text);
+      return KeyEventResult.handled;
+    }
+    final dict = ref.read(dictionaryProvider).value;
+    if (dict == null || _query.trim().isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    _submit(dict, _query);
+    return KeyEventResult.handled;
+  }
+
   String _query = '';
   InputMode _mode = InputMode.auto;
+
+  /// 最近查询默认显示最近三条，点标题可折叠。
+  bool _recentExpanded = true;
+
+  /// 输入框附件（图片/文档/剪贴板文本），缩略图可删除。
+  final _attachments = <Attachment>[];
+
+  /// 查词 / 翻译左右滑动面板（有道式手感）：0 查词、1 翻译。
+  /// 顶部胶囊点按与手指滑动同一 PageController，跟手切换，
+  /// 不再点翻译打开新界面。两页 KeepAlive 保活，滑回查词时
+  /// 输入框/焦点/滚动位置不重建（首字键盘修复不回退）。
+  final _pageController = PageController();
+  int _page = 0;
+
+  /// 长句提交带入翻译面板的文本。
+  String? _translateSeed;
+
+  void _goPage(int page) {
+    if (_page == page) return;
+    final speed = ref.read(appearanceStateProvider).config.animationSpeed;
+    _pageController.animateToPage(
+      page,
+      duration: Duration(milliseconds: (320 / speed).round()),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// 已提交但未命中的查询（与新查询绑定常驻展示，不只弹短提示；
+  /// 输入一变即清，不让旧状态冒充当前输入的结果）。
+  String? _submittedMiss;
+
+  /// 手动方向偏好（空输入时显示）；有输入时按文字自动识别，
+  /// 方向标签与结果一致（中文输入必显示中→英）。
+  bool _zhToEn = false;
+
+  bool get _effectiveZhToEn {
+    final q = _query.trim();
+    if (RegExp(r'[\u4e00-\u9fff]').hasMatch(q)) return true;
+    if (RegExp(r'[A-Za-z]').hasMatch(q)) return false;
+    return _zhToEn;
+  }
+
+  /// 列表底部留白：底栏+安全区由 HomePage 经 MediaQuery.padding
+  /// 下发（悬浮 Dock 时含 Dock 高度与边距），再加一段间距，
+  /// 滚到底最后一行完整露出、不被底栏截住。
+  double _listBottom(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom + AppSpace.xl;
+
+  /// 滚动位置保留：进详情再返回，恢复搜索词与列表滚动位置。
+  final _idleScroll = ScrollController();
+  final _typingScroll = ScrollController();
 
   @override
   void dispose() {
     _controller.dispose();
     _focusNode.dispose();
+    _idleScroll.dispose();
+    _typingScroll.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -53,6 +147,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   /// 提交：按智能路由分发（手动模式优先）。
   void _submit(Dictionary dict, String raw) {
     final q = raw.trim();
+    if (_attachments.isNotEmpty && q.isEmpty) {
+      _submitAttachments(dict);
+      return;
+    }
     if (q.isEmpty) return;
     final kind = InputRouter.resolve(q, _mode);
     _focusNode.unfocus();
@@ -60,108 +158,101 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       case InputKind.word:
         final (entry, _) = dict.lookup(q);
         if (entry != null) {
-          openWord(context, ref, entry);
+          setState(() => _submittedMiss = null);
+          openWord(context, ref, entry, queryForm: q);
         } else {
-          // 查不到留在本页，下方已显示拼写建议。
+          // 未命中常驻横幅与本次查询绑定（见 _suggestions），
+          // 不只靠短提示；焦点保留可直接改拼写。
+          setState(() => _submittedMiss = q);
           _focusNode.requestFocus();
         }
       case InputKind.phrase || InputKind.sentence:
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => TranslatePage(initialText: q)),
-        );
+        // 短语有词库条目直达详情；无条目进逐词对照页并明确提示。
+        final phraseEntry = dict.lookupPhrase(q);
+        if (phraseEntry != null) {
+          openWord(context, ref, phraseEntry);
+        } else {
+          // 长句/无条目短语：滑到翻译面板逐词对照，不打开新界面。
+          setState(() => _translateSeed = q);
+          _goPage(1);
+        }
       case InputKind.chinese:
         // 汉英结果已在下方实时列表展示，无需跳转。
         break;
-      case InputKind.question:
-        Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => AiChatPage(initialPrompt: q)));
       case InputKind.empty:
         break;
     }
   }
 
+  /// 「+」附件面板：底部弹出真实相册（最近图片/相册切换/多选），
+  /// 顶部拍照/本地文件/剪贴板。选后缩略图进输入框可删除。
   Future<void> _attachFile() async {
-    final picked = await PlatformFiles.pickTextFile();
-    if (picked == null || !mounted) return;
-    final text = picked.content.trim();
-    if (text.isEmpty) return;
-    // 附件文本填入输入框，由用户确认后按路由处理（不自动发送）。
-    final clipped = text.length > 4000 ? text.substring(0, 4000) : text;
-    setState(() {
-      _controller.text = clipped;
-      _query = clipped;
-    });
-    _focusNode.requestFocus();
+    _focusNode.unfocus();
+    final picked = await showAttachmentPanel(context);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    // 剪贴板文本直接填入输入框确认；图片/文档进附件条。
+    final rest = <Attachment>[];
+    for (final a in picked) {
+      if (a.kind == AttachmentKind.clipboardText && a.text != null) {
+        final clipped = a.text!.length > 4000
+            ? a.text!.substring(0, 4000)
+            : a.text!;
+        setState(() {
+          _controller.text = clipped;
+          _query = clipped;
+        });
+      } else {
+        rest.add(a);
+      }
+    }
+    if (rest.isNotEmpty) setState(() => _attachments.addAll(rest));
   }
 
-  Future<void> _voiceInput() async {
-    final text = await PlatformFiles.recognizeSpeech();
-    if (text == null || text.trim().isEmpty || !mounted) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('语音识别未返回结果（设备可能不支持）')));
-      }
+  /// 带附件提交：文档做本地文本提取+词汇分析；
+  /// 图片本地 OCR 尚未实现（离线引擎未随包），明确说明，不假装识词。
+  void _submitAttachments(Dictionary dict) {
+    final docs = _attachments.where((a) => a.text != null).toList();
+    final images = _attachments.where((a) => a.isImage).toList();
+    if (docs.isNotEmpty) {
+      final text = docs.map((a) => a.text!).join('\n\n');
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => _DocumentVocabPage(
+            title: docs.first.name,
+            text: text,
+            dict: dict,
+          ),
+        ),
+      );
       return;
     }
-    setState(() {
-      _controller.text = text.trim();
-      _query = text.trim();
-    });
-    _focusNode.requestFocus();
-  }
-
-  Future<void> _openPrompt(PromptTemplate prompt) async {
-    var input = _query.trim();
-    if (input.isEmpty && prompt.needsInput) {
-      final filled = await showDialog<String>(
+    if (images.isNotEmpty) {
+      showDialog<void>(
         context: context,
-        builder: (dialogContext) {
-          final controller = TextEditingController();
-          return AlertDialog(
-            title: Text(prompt.title),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              minLines: 1,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: '输入单词、句子或问题',
-                border: OutlineInputBorder(),
-              ),
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('图片识词'),
+          content: const Text(
+            '本地 OCR 尚未实现（离线识别引擎未随包提供），'
+            '不会假装识别。可改用文档/剪贴板文本附件做本地词汇分析。',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('知道了'),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('取消'),
-              ),
-              FilledButton(
-                onPressed: () =>
-                    Navigator.of(dialogContext).pop(controller.text.trim()),
-                child: const Text('开始'),
-              ),
-            ],
-          );
-        },
+          ],
+        ),
       );
-      if (filled == null || filled.isEmpty || !mounted) return;
-      input = filled;
     }
-    if (!mounted) return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            AiChatPage(initialPrompt: prompt.render(input), template: prompt),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final dictAsync = ref.watch(dictionaryProvider);
-    final p = Palette.of(context);
     return Scaffold(
+      // 键盘 inset 由外层 HomePage Scaffold 统一收缩；内层再收缩
+      // 会双重扣高、把候选列表挤没，故关闭。
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -174,46 +265,33 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                 AppSpace.pageMargin,
                 0,
               ),
-              child: Row(
-                children: [
-                  Text(
-                    kAppName,
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                      letterSpacing: -0.3,
-                    ).copyWith(color: p.textPrimary),
-                  ),
-                  const Spacer(),
-                  GlassIconButton(
-                    icon: Icons.auto_awesome_outlined,
-                    tooltip: 'AI 助手',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AiChatPage()),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  GlassIconButton(
-                    icon: Icons.settings_outlined,
-                    tooltip: '设置',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SettingsPage()),
-                    ),
-                  ),
-                ],
-              ),
+              child: _topBar(context),
             ),
             Expanded(
-              child: dictAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => const Center(
-                  child: EmptyState(
-                    icon: Icons.error_outline,
-                    text: '词库加载失败，请重新打开应用',
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: (page) {
+                  setState(() => _page = page);
+                  // 滑到翻译时收起查词键盘；滑回不抢焦，
+                  // 用户点输入框再继续（焦点连接不反复重建）。
+                  if (page == 1) _focusNode.unfocus();
+                },
+                children: [
+                  _KeepAlive(
+                    child: dictAsync.when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (e, _) => const Center(
+                        child: EmptyState(
+                          icon: Icons.error_outline,
+                          text: '词库加载失败，请重新打开应用',
+                        ),
+                      ),
+                      data: (dict) => _body(context, dict),
+                    ),
                   ),
-                ),
-                data: (dict) => _body(context, dict),
+                  _KeepAlive(child: TranslatePane(initialText: _translateSeed)),
+                ],
               ),
             ),
           ],
@@ -222,10 +300,207 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
+  bool get _classic =>
+      ref.watch(homeLayoutProvider).preset == HomePreset.classic;
+
+  /// 顶栏：左侧边栏按钮、居中「查词 | 翻译」切换（与左右滑动同步）、右设置。
+  Widget _topBar(BuildContext context) {
+    return Row(
+      children: [
+        GlassIconButton(
+          icon: Icons.menu,
+          tooltip: '侧边栏',
+          size: 48,
+          iconSize: 22,
+          onPressed: () => _showSidebar(context),
+        ),
+        const Spacer(),
+        GlassSurface(
+          borderRadius: BorderRadius.circular(999),
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _segmentPill(
+                  context,
+                  '查词',
+                  selected: _page == 0,
+                  onTap: () => _goPage(0),
+                ),
+                _segmentPill(
+                  context,
+                  '翻译',
+                  selected: _page == 1,
+                  onTap: () => _goPage(1),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Spacer(),
+        GlassIconButton(
+          icon: Icons.settings_outlined,
+          tooltip: '设置',
+          size: 48,
+          iconSize: 22,
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+        ),
+      ],
+    );
+  }
+
+  Widget _segmentPill(
+    BuildContext context,
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final p = Palette.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? p.surfaceAlt : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? p.textPrimary : p.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 顶部侧边栏：从左侧滑入（生词本/历史/外观/设置）。
+  void _showSidebar(BuildContext context) {
+    final p = Palette.of(context);
+    final items = <(IconData, String, VoidCallback)>[
+      (Icons.bookmark_border, '生词本', () => widget.onOpenTab(1)),
+      (Icons.history, '查词历史', () => widget.onOpenTab(2)),
+      (
+        Icons.palette_outlined,
+        '外观与个性化',
+        () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const AppearanceLabPage())),
+      ),
+      (
+        Icons.settings_outlined,
+        '设置',
+        () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+      ),
+    ];
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: '侧边栏',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (dialogContext, _, _) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Material(
+            color: p.surface,
+            child: SafeArea(
+              child: SizedBox(
+                width: 280,
+                height: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                      child: Text(
+                        kAppName,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w600,
+                          color: p.textPrimary,
+                        ),
+                      ),
+                    ),
+                    for (final (icon, label, action) in items)
+                      ListTile(
+                        leading: Icon(icon),
+                        title: Text(label),
+                        onTap: () {
+                          Navigator.of(dialogContext).pop();
+                          action();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (_, animation, _, child) {
+        return SlideTransition(
+          position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero)
+              .animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+              ),
+          child: child,
+        );
+      },
+    );
+  }
+
+  /// 首页空态问候短句：只留一句，输入时整区让位给候选。
+  Widget _greetingHeader(BuildContext context) {
+    final p = Palette.of(context);
+    final greetingOn = ref.watch(greetingEnabledProvider).value ?? true;
+    if (!greetingOn) return const SizedBox(height: 24);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.pageMargin,
+        56,
+        AppSpace.pageMargin,
+        20,
+      ),
+      child: Text(
+        localGreeting(DateTime.now()),
+        style: TextStyle(
+          fontSize: 25,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
+          letterSpacing: -0.3,
+          color: p.textPrimary,
+        ),
+      ),
+    );
+  }
+
   Widget _body(BuildContext context, Dictionary dict) {
+    // 关键（0.11.3 装机阻断）：空态品牌区在首字输入时移除，
+    // Column 子项必须全部带稳定 key。无 key 时子项按位置匹配，
+    // 输入框子树立即被重挂载，EditableText 的系统输入连接断开
+    // （mServedInputConnection 变 null），逐字输入只剩首字。
+    // keyed 后空态→联想→清空全程同一 EditableText，焦点/光标/
+    // 选择区/中文组词不断，不靠反复抢焦兜底。
     return Column(
       children: [
+        if (_idle)
+          KeyedSubtree(
+            key: const ValueKey('greeting-header'),
+            child: _greetingHeader(context),
+          ),
         Padding(
+          key: const ValueKey('smart-input'),
           padding: const EdgeInsets.fromLTRB(
             AppSpace.pageMargin,
             AppSpace.md,
@@ -235,6 +510,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           child: _smartInput(context, dict),
         ),
         Expanded(
+          key: const ValueKey('home-content'),
           child: _idle
               ? _idleContent(context, dict)
               : _typingContent(context, dict),
@@ -243,29 +519,74 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  /// 统一智能输入框：多行液态玻璃容器，内含附件/语音/模式/提交。
+  /// 统一智能输入框：搜索层液态玻璃容器，内含附件/模式/提交。
   Widget _smartInput(BuildContext context, Dictionary dict) {
     final p = Palette.of(context);
+    final classic = _classic;
     return GlassSurface(
-      thick: !_idle,
-      borderRadius: BorderRadius.circular(26),
+      // 搜索层玻璃恒 thick：首字输入时不翻转样式，避免玻璃窗格
+      // 在输入连接建立瞬间重建（与上方 key 稳定化共同保连接）。
+      thick: true,
+      borderRadius: BorderRadius.circular(classic ? 28 : 26),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          AttachmentStrip(
+            attachments: _attachments,
+            onRemove: (i) => setState(() => _attachments.removeAt(i)),
+          ),
+          if (classic)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 0),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _zhToEn = !_effectiveZhToEn),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _effectiveZhToEn ? '中 → 英' : '英 → 中',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        Icon(
+                          Icons.swap_horiz,
+                          size: 18,
+                          color: p.textSecondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  _modeSelector(context),
+                ],
+              ),
+            ),
           TextField(
+            key: const ValueKey('home-search-field'),
             controller: _controller,
             focusNode: _focusNode,
             minLines: 1,
-            maxLines: 4,
+            maxLines: 6,
             textInputAction: TextInputAction.search,
             autocorrect: false,
             enableSuggestions: false,
-            onChanged: (v) => setState(() => _query = v),
+            onChanged: (v) => setState(() {
+              _query = v;
+              if (_submittedMiss != null && v.trim() != _submittedMiss) {
+                _submittedMiss = null;
+              }
+            }),
             onSubmitted: (v) => _submit(dict, v),
             style: AppType.body.copyWith(color: p.textPrimary),
             cursorColor: p.brand,
             decoration: InputDecoration(
-              hintText: '查单词、短语、句子，或直接提问',
+              hintText: _effectiveZhToEn ? '输入中文，查对应英文' : '输入单词或短语',
               hintStyle: AppType.body.copyWith(color: p.textTertiary),
               filled: false,
               border: InputBorder.none,
@@ -278,36 +599,88 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Row(
               children: [
-                AppIconButton(
-                  icon: Icons.attach_file,
-                  tooltip: '附件（导入文本文件）',
-                  onPressed: _attachFile,
-                ),
-                AppIconButton(
-                  icon: Icons.mic_none_outlined,
-                  tooltip: '语音输入',
-                  onPressed: _voiceInput,
-                ),
-                _modeSelector(context),
+                if (classic)
+                  GestureDetector(
+                    key: const ValueKey('attach-button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _attachFile,
+                    child: Semantics(
+                      button: true,
+                      label: '添加图片或文件',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add, size: 22, color: p.textSecondary),
+                            const SizedBox(width: 2),
+                            Text(
+                              '附件',
+                              style: AppType.caption.copyWith(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  AppIconButton(
+                    icon: Icons.attach_file,
+                    tooltip: '添加图片或文件',
+                    onPressed: _attachFile,
+                  ),
+                if (!classic) _modeSelector(context),
                 const Spacer(),
                 if (!_idle)
                   AppIconButton(
+                    key: const ValueKey('clear-input'),
                     icon: Icons.close,
                     tooltip: '清空输入',
                     onPressed: () {
                       _controller.clear();
-                      setState(() => _query = '');
+                      setState(() {
+                        _query = '';
+                        _submittedMiss = null;
+                      });
                       _focusNode.requestFocus();
                     },
                   ),
-                GlassIconButton(
-                  icon: Icons.arrow_upward,
-                  tooltip: '提交',
-                  color: _idle ? p.textTertiary : p.brand,
-                  size: 40,
-                  iconSize: 20,
-                  onPressed: _idle ? null : () => _submit(dict, _query),
-                ),
+                // 查词框用放大镜（实时候选在下方，点按直达精确
+                // 词条）；箭头提交只留给翻译框，两种输入一眼分开。
+                if (classic)
+                  Material(
+                    color: p.brand,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      key: const ValueKey('search-submit-button'),
+                      customBorder: const CircleBorder(),
+                      onTap: (_idle && _attachments.isEmpty)
+                          ? null
+                          : () => _submit(dict, _query),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(Icons.search, size: 22, color: p.onBrand),
+                      ),
+                    ),
+                  )
+                else
+                  GlassIconButton(
+                    key: const ValueKey('search-submit-button'),
+                    icon: Icons.search,
+                    tooltip: '查词',
+                    color: _idle ? p.textTertiary : p.brand,
+                    size: 40,
+                    iconSize: 20,
+                    onPressed: (_idle && _attachments.isEmpty)
+                        ? null
+                        : () => _submit(dict, _query),
+                  ),
               ],
             ),
           ),
@@ -346,108 +719,28 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  /// 空闲状态：按 HomeLayoutConfig 模块顺序/显隐渲染
-  /// （welcome/prompts/quickActions/dailyWord/recent/progress），
-  /// 核心查词输入框在上方始终存在，不受模块配置影响。
+  /// 空闲状态（简洁版）：只剩最多四个快捷入口 + 折叠的最近查询，
+  /// 按布局配置的顺序/显隐渲染；问候与输入框在上方。
   Widget _idleContent(BuildContext context, Dictionary dict) {
     final layout = ref.watch(homeLayoutProvider);
-    final daily = dict.dailyWord(DateTime.now());
-    // 密度决定模块间距：紧凑更密、舒适更疏。
-    final gap = switch (layout.density) {
-      UiDensity.compact => 16.0,
-      UiDensity.standard => AppSpace.sectionGap,
-      UiDensity.comfortable => 32.0,
-    };
     final modules = <Widget>[];
     for (final module in layout.visibleModules) {
       final widget = switch (module.id) {
-        HomeModuleId.welcome => _welcomeModule(context, dict, layout),
-        HomeModuleId.prompts => _promptCards(context),
-        HomeModuleId.quickActions => _quickActions(
-          context,
-          dict,
-          daily,
-          layout,
-        ),
-        HomeModuleId.dailyWord => _dailyWordModule(
-          context,
-          dict,
-          daily,
-          layout,
-        ),
+        HomeModuleId.quickActions => _quickActions(context, dict, layout),
         HomeModuleId.recent => _recentModule(context, dict, layout),
-        HomeModuleId.progress => _progressModule(context, dict),
+        _ => null,
       };
       if (widget != null) modules.add(widget);
     }
     return ListView(
+      controller: _idleScroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(bottom: 120),
+      padding: EdgeInsets.only(top: 28, bottom: _listBottom(context)),
       children: [
         for (var i = 0; i < modules.length; i++) ...[
-          if (i > 0) SizedBox(height: gap),
+          if (i > 0) const SizedBox(height: 36),
           modules[i],
         ],
-      ],
-    );
-  }
-
-  Widget _welcomeModule(
-    BuildContext context,
-    Dictionary dict,
-    HomeLayoutConfig layout,
-  ) {
-    final p = Palette.of(context);
-    final scope = AppearanceScope.maybeOf(context);
-    final titleStyle = TextStyle(
-      fontSize: 28,
-      fontWeight: FontWeight.w600,
-      height: 1.25,
-      letterSpacing: -0.3,
-      color: p.textPrimary,
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.pageMargin,
-        AppSpace.xl,
-        AppSpace.pageMargin,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            layout.welcomeText,
-            style: scope?.wordStyle(titleStyle) ?? titleStyle,
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            '离线词库 · ${dict.entries.length} 词，打开即可查词',
-            style: AppType.caption.copyWith(color: p.textTertiary),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _dailyWordModule(
-    BuildContext context,
-    Dictionary dict,
-    WordEntry daily,
-    HomeLayoutConfig layout,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
-          child: SectionHeader(
-            title: '每日一词',
-            actionLabel: '随机一词',
-            onAction: () => _openRandom(dict),
-          ),
-        ),
-        _dailyWord(context, daily, layout.dailyWordSize),
       ],
     );
   }
@@ -464,270 +757,60 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         if (dict.lookup(w).$1 != null) dict.lookup(w).$1!,
     ];
     if (recent.isEmpty) return null;
+    final p = Palette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
-          child: SectionHeader(
-            title: '最近查询',
-            actionLabel: '全部历史',
-            onAction: () => widget.onOpenTab(2),
-          ),
-        ),
-        const SizedBox(height: AppSpace.xs),
-        for (final e in recent)
-          Dismissible(
-            key: ValueKey('recent-${e.word}'),
-            direction: DismissDirection.endToStart,
-            background: Container(
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: AppSpace.pageMargin),
-              color: AppColors.danger.withValues(alpha: 0.12),
-              child: const Icon(
-                Icons.delete_outline,
-                size: 22,
-                color: AppColors.danger,
-              ),
-            ),
-            onDismissed: (_) =>
-                ref.read(historyProvider.notifier).remove(e.word),
-            child: GestureDetector(
-              onLongPress: () => _confirmRemoveRecent(e),
-              child: WordRow(entry: e),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// 学习进度：真实数据（生词数 / 历史记录数 / 离线词库词数）。
-  /// 本地没有「今日查词」的时间戳数据，不编造今日数字。
-  Widget _progressModule(BuildContext context, Dictionary dict) {
-    final p = Palette.of(context);
-    final favorites = ref.watch(favoritesProvider).value ?? const [];
-    final history = ref.watch(historyProvider).value ?? const [];
-    final stats = <(String, String)>[
-      ('${favorites.length}', '生词本'),
-      ('${history.length}', '查词历史'),
-      ('${dict.entries.length}', '离线词库'),
-    ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SectionHeader(title: '学习进度'),
-          const SizedBox(height: AppSpace.sm),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.lg,
-              vertical: AppSpace.lg,
-            ),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: p.divider),
-            ),
-            child: Row(
-              children: [
-                for (final (value, label) in stats)
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(
-                          value,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w600,
-                            height: 1.2,
-                            color: p.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          label,
-                          style: AppType.caption.copyWith(
-                            color: p.textSecondary,
-                          ),
-                        ),
-                      ],
+          child: InkWell(
+            onTap: () => setState(() => _recentExpanded = !_recentExpanded),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  Text(
+                    '最近查询',
+                    style: AppType.secondary.copyWith(
+                      color: p.textSecondary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// 快捷提示词卡片：首页只显示选定的 4 个（收藏优先、再按排序），
-  /// 其余经「更多」进入；全部提示词在管理页维护。
-  Widget? _promptCards(BuildContext context) {
-    final p = Palette.of(context);
-    final prompts = ref.watch(promptsProvider).value ?? const [];
-    if (prompts.isEmpty) return null;
-    final sorted = [...prompts]
-      ..sort((a, b) {
-        if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
-        return a.sortOrder.compareTo(b.sortOrder);
-      });
-    final visible = sorted.take(4).toList();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'AI 快捷提示词',
-                  style: AppType.caption.copyWith(
-                    color: p.textTertiary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => _showAllPrompts(context, sorted),
-                style: TextButton.styleFrom(
-                  foregroundColor: p.brand,
-                  minimumSize: const Size(44, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('更多'),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: AppSpace.sm,
-              crossAxisSpacing: AppSpace.sm,
-              mainAxisExtent: 64,
-            ),
-            itemCount: visible.length,
-            itemBuilder: (context, i) {
-              final prompt = visible[i];
-              return InkWell(
-                onTap: () => _openPrompt(prompt),
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.lg,
-                    vertical: AppSpace.md,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: p.divider),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.bolt_outlined, size: 20, color: p.brand),
-                      const SizedBox(width: AppSpace.sm),
-                      Expanded(
-                        child: Text(
-                          prompt.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.bodySmall.copyWith(
-                            color: p.textPrimary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                  const Spacer(),
+                  GestureDetector(
+                    key: const ValueKey('recent-all'),
+                    onTap: () => widget.onOpenTab(2),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
                       ),
-                      if (prompt.favorite)
-                        Icon(Icons.star, size: 16, color: p.brand),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAllPrompts(BuildContext context, List<PromptTemplate> prompts) {
-    final p = Palette.of(context);
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.75,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.lg,
-                  AppSpace.lg,
-                  AppSpace.lg,
-                  AppSpace.sm,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
                       child: Text(
-                        '全部快捷提示词',
-                        style: AppType.sectionTitle.copyWith(
-                          color: p.textPrimary,
-                        ),
+                        '全部',
+                        style: AppType.caption.copyWith(color: p.brand),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const PromptManagerPage(),
-                          ),
-                        );
-                      },
-                      child: const Text('管理'),
-                    ),
-                  ],
-                ),
+                  ),
+                  Icon(
+                    _recentExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 20,
+                    color: p.textTertiary,
+                  ),
+                ],
               ),
-              Flexible(
-                child: ListView.builder(
-                  shrinkWrap: true,
-                  itemCount: prompts.length,
-                  itemBuilder: (context, i) {
-                    final prompt = prompts[i];
-                    return ListTile(
-                      leading: Icon(
-                        prompt.favorite ? Icons.star : Icons.bolt_outlined,
-                        color: p.brand,
-                        size: 20,
-                      ),
-                      title: Text(
-                        prompt.title,
-                        style: AppType.body.copyWith(color: p.textPrimary),
-                      ),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        _openPrompt(prompt);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        if (_recentExpanded)
+          for (final e in recent.take(3))
+            // 不用横滑删除：会抢首页左右滑动切换翻译的手势；
+            // 长按删除保留。
+            GestureDetector(
+              key: ValueKey('recent-${e.word}'),
+              onLongPress: () => _confirmRemoveRecent(e),
+              child: WordRow(entry: e, compact: true),
+            ),
+      ],
     );
   }
 
@@ -740,16 +823,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         context,
         icon: Icons.translate_outlined,
         title: '英文长句',
-        subtitle: '离线逐词对照，或用 AI 翻译与语法解析',
-        actionLabel: '打开翻译',
-        onAction: () => _submit(dict, _query),
-      ),
-      InputKind.question => _routeCard(
-        context,
-        icon: Icons.auto_awesome_outlined,
-        title: 'AI 助手',
-        subtitle: '这看起来是一个问题，交给 AI 回答（需已配置 AI 服务）',
-        actionLabel: '提问',
+        subtitle: '离线逐词对照（非机器翻译，不生成整句译文）',
+        actionLabel: '滑到翻译',
         onAction: () => _submit(dict, _query),
       ),
       _ => _suggestions(
@@ -770,20 +845,21 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }) {
     final p = Palette.of(context);
     return ListView(
+      controller: _typingScroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpace.pageMargin,
         AppSpace.lg,
         AppSpace.pageMargin,
-        120,
+        _listBottom(context),
       ),
       children: [
         Container(
           padding: const EdgeInsets.all(AppSpace.lg),
+          // 无描边：卡面填充与背景的明度差已足够区分。
           decoration: BoxDecoration(
             color: p.surface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: p.divider),
           ),
           child: Row(
             children: [
@@ -816,36 +892,90 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  /// 汉英结果：中文义项反向索引实时检索。
+  /// 汉英结果：CC-CEDICT 完整索引优先（中文词头+拼音+英文义，
+  /// 同形多义全列），其次 ECDICT 中文释义反查的英文词条。
   Widget _chineseResults(BuildContext context, Dictionary dict) {
     final p = Palette.of(context);
+    final cedict = ref.watch(cedictProvider).value;
+    final cedictHits = cedict?.search(_query) ?? const [];
     final hits = dict.searchChinese(_query);
-    return ListView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(top: AppSpace.sm, bottom: 120),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.pageMargin,
-            AppSpace.sm,
-            AppSpace.pageMargin,
-            AppSpace.sm,
-          ),
-          child: Text(
-            '汉英 · 「${_query.trim()}」',
-            style: AppType.caption.copyWith(
-              color: p.textTertiary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+    Widget header(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.pageMargin,
+        AppSpace.md,
+        AppSpace.pageMargin,
+        AppSpace.sm,
+      ),
+      child: Text(
+        text,
+        style: AppType.caption.copyWith(
+          color: p.textTertiary,
+          fontWeight: FontWeight.w600,
         ),
-        if (hits.isEmpty)
+      ),
+    );
+    return ListView(
+      controller: _typingScroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(top: AppSpace.sm, bottom: _listBottom(context)),
+      children: [
+        if (cedictHits.isEmpty && hits.isEmpty)
           EmptyState(
             icon: Icons.search_off_outlined,
-            text: '词库中没有「${_query.trim()}」对应的英文词\n可切换 AI 助手模式提问',
-          )
-        else
+            text: '词库中没有「${_query.trim()}」对应的英文词',
+          ),
+        if (cedictHits.isNotEmpty) ...[
+          header('汉英 · CC-CEDICT'),
+          for (final e in cedictHits)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.pageMargin,
+                vertical: 2,
+              ),
+              title: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: e.simplified,
+                      style: AppType.body.copyWith(
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (e.traditional != e.simplified)
+                      TextSpan(
+                        text: '（${e.traditional}）',
+                        style: AppType.secondary.copyWith(
+                          color: p.textTertiary,
+                        ),
+                      ),
+                    TextSpan(
+                      text: '  ${e.pinyinMarks}',
+                      style: AppType.secondary.copyWith(color: p.brand),
+                    ),
+                  ],
+                ),
+              ),
+              subtitle: Text(
+                e.senses,
+                style: AppType.secondary.copyWith(color: p.textSecondary),
+              ),
+              onTap: () {
+                // 义项首词若是词库英文词条，点进详情。
+                final first = e.senses
+                    .split(RegExp(r'[;,(]'))
+                    .first
+                    .trim()
+                    .toLowerCase();
+                final (target, _) = dict.lookup(first);
+                if (target != null) openWord(context, ref, target);
+              },
+            ),
+        ],
+        if (hits.isNotEmpty) ...[
+          header('英文词条 · ECDICT 释义反查'),
           for (final e in hits) WordRow(entry: e),
+        ],
       ],
     );
   }
@@ -856,21 +986,84 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     Dictionary dict, {
     bool showPhraseEntry = false,
   }) {
-    final firstWord = _query.trim().split(RegExp(r'\s+')).first;
-    final hits = dict.suggest(firstWord);
+    final trimmed = _query.trim();
+    final firstWord = trimmed.split(RegExp(r'\s+')).first;
+    // 短语输入先按完整短语前缀联想（词库含 730 条短语条目），
+    // 无短语命中再回退首词联想。
+    final phraseHits = showPhraseEntry ? dict.suggest(trimmed) : const [];
+    final hits = phraseHits.isNotEmpty ? phraseHits : dict.suggest(firstWord);
+    final exactPhrase = showPhraseEntry ? dict.lookupPhrase(trimmed) : null;
+    final p = Palette.of(context);
+    final miss = _submittedMiss;
     return ListView(
+      controller: _typingScroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.only(top: AppSpace.sm, bottom: 120),
+      padding: EdgeInsets.only(top: AppSpace.sm, bottom: _listBottom(context)),
       children: [
-        if (showPhraseEntry)
+        if (miss != null && miss == trimmed)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.pageMargin,
+              AppSpace.sm,
+              AppSpace.pageMargin,
+              AppSpace.sm,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.search_off_outlined,
+                    size: 22,
+                    color: p.textTertiary,
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '离线词库未收录「$miss」',
+                          style: AppType.body.copyWith(
+                            color: p.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '下方是联想/近拼建议，不是「$miss」的释义。改拼写后重新提交。',
+                          style: AppType.caption.copyWith(
+                            color: p.textSecondary,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (showPhraseEntry && exactPhrase == null)
           ListTile(
             leading: const Icon(Icons.translate_outlined),
-            title: Text('逐词对照翻译「${_query.trim()}」'),
+            title: Text('词库无「$trimmed」短语条目，逐词对照'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _submit(dict, _query),
           ),
         if (hits.isNotEmpty)
-          for (final e in hits) WordRow(entry: e)
+          for (final e in hits)
+            WordRow(
+              entry: e,
+              // 词形还原命中（如查 cats 出 cat）带上原词形，
+              // 详情页才能播 cats 真人音而非 cat。
+              queryForm: _lemmaQueryForm(dict, e),
+            )
         else ...[
           EmptyState(
             icon: Icons.search_off_outlined,
@@ -884,6 +1077,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
+  /// 当前查询经词形还原命中 [e] 时返回原查询词形，否则 null。
+  String? _lemmaQueryForm(Dictionary dict, WordEntry e) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty || q == e.word) return null;
+    final (entry, viaLemma) = dict.lookup(q);
+    return viaLemma && entry?.word == e.word ? q : null;
+  }
+
   void _openRandom(Dictionary dict) {
     final pool = dict.entries.where((e) => e.phonetic != null).toList();
     final entry = pool[Random().nextInt(pool.length)];
@@ -891,25 +1092,15 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   /// 快捷入口：按 HomeLayoutConfig.quickActions 的 id 与顺序渲染，
-  /// 圆形液态玻璃图标容器，均为真实功能。每行最多 4 个，超出换行。
+  /// 不透明卡面图标容器（玻璃只留导航/搜索层），均为真实功能。
   Widget? _quickActions(
     BuildContext context,
     Dictionary dict,
-    WordEntry daily,
     HomeLayoutConfig layout,
   ) {
     final p = Palette.of(context);
     (IconData, VoidCallback)? actionFor(String id) => switch (id) {
-      QuickActionIds.translate => (
-        Icons.translate_outlined,
-        () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute(builder: (_) => const TranslatePage())),
-      ),
-      QuickActionIds.dailyWord => (
-        Icons.calendar_today_outlined,
-        () => openWord(context, ref, daily),
-      ),
+      QuickActionIds.translate => (Icons.translate_outlined, () => _goPage(1)),
       QuickActionIds.randomWord => (Icons.shuffle, () => _openRandom(dict)),
       QuickActionIds.learn => (
         Icons.school_outlined,
@@ -922,20 +1113,33 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         () => widget.onOpenTab(1),
       ),
       QuickActionIds.history => (Icons.history, () => widget.onOpenTab(2)),
-      QuickActionIds.aiChat => (
-        Icons.auto_awesome_outlined,
+      QuickActionIds.appearance => (
+        Icons.palette_outlined,
         () => Navigator.of(
           context,
-        ).push(MaterialPageRoute(builder: (_) => const AiChatPage())),
+        ).push(MaterialPageRoute(builder: (_) => const AppearanceLabPage())),
+      ),
+      QuickActionIds.settings => (
+        Icons.grid_view_outlined,
+        () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
       ),
       _ => null,
+    };
+    final classic = layout.preset == HomePreset.classic;
+    const classicLabels = {
+      QuickActionIds.learn: '背单词',
+      QuickActionIds.history: '查词历史',
     };
     final items = <(IconData, String, VoidCallback)>[
       for (final id in layout.quickActions)
         if (actionFor(id) != null)
           (
             actionFor(id)!.$1,
-            QuickActionIds.labelsZh[id] ?? id,
+            (classic ? classicLabels[id] : null) ??
+                QuickActionIds.labelsZh[id] ??
+                id,
             actionFor(id)!.$2,
           ),
     ];
@@ -956,17 +1160,22 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     onTap: onTap,
                     child: Column(
                       children: [
-                        GlassSurface(
-                          child: SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: Icon(icon, size: 23, color: p.brand),
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: p.surfaceAlt,
+                            shape: BoxShape.circle,
                           ),
+                          child: Icon(icon, size: 24, color: p.textPrimary),
                         ),
                         const SizedBox(height: AppSpace.sm),
+                        // 窄屏/大字号允许两行完整显示，不截短
+                        // （360dp 字号 1.3 查词历史/全部功能）。
                         Text(
                           label,
-                          maxLines: 1,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
                           overflow: TextOverflow.ellipsis,
                           style: AppType.caption.copyWith(
                             color: p.textSecondary,
@@ -998,153 +1207,94 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       ),
     );
   }
+}
 
-  /// 每日一词：首页标志性区域，编辑式排版 + 小型玻璃控件。
-  /// 尺寸由 HomeLayoutConfig.dailyWordSize 决定：
-  /// small 紧凑一行式 / medium 标准卡 / large 大字多义项+例句。
-  Widget _dailyWord(BuildContext context, WordEntry entry, DailyWordSize size) {
+/// PageView 保活：查词/翻译两页滑走不销毁，滑回时输入框、
+/// 焦点连接与滚动位置都在（首字键盘修复不回退）。
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+/// 文档词汇分析页（经典模式本地）：抽取文本高频词，
+/// 点词进离线词条；不编造释义。
+class _DocumentVocabPage extends ConsumerWidget {
+  const _DocumentVocabPage({
+    required this.title,
+    required this.text,
+    required this.dict,
+  });
+
+  final String title;
+  final String text;
+  final Dictionary dict;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = Palette.of(context);
-    final scope = AppearanceScope.maybeOf(context);
-    final wordFontSize = switch (size) {
-      DailyWordSize.small => 22.0,
-      DailyWordSize.medium => 32.0,
-      DailyWordSize.large => 42.0,
-    };
-    final senseLimit = switch (size) {
-      DailyWordSize.small => 2,
-      DailyWordSize.medium => 4,
-      DailyWordSize.large => 8,
-    };
-    final favorites = ref.watch(favoritesProvider).value ?? const [];
-    final isFavorite = favorites.contains(entry.word);
-    final preferUk = ref.watch(preferUkProvider).value ?? false;
-    final online = ref.watch(onlineEntryProvider(entry.word)).value;
-    final (pos, senses) = entry.senseGroups.isEmpty
-        ? ('', const <String>[])
-        : entry.senseGroups.first;
-    final now = DateTime.now();
-    final dateLabel = '${now.month}月${now.day}日 · DAILY WORD';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.pageMargin,
-        AppSpace.md,
-        AppSpace.pageMargin,
-        0,
+    final vocab = extractVocabulary(text);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpace.lg),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: p.divider),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              dateLabel,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.2,
-              ).copyWith(color: p.textTertiary),
-            ),
-            const SizedBox(height: AppSpace.md),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpace.pageMargin),
+        children: [
+          Text(
+            '本地文本提取 · ${text.length} 字符 · 高频词 ${vocab.length} 个（点词查离线释义）',
+            style: AppType.caption.copyWith(color: p.textTertiary),
+          ),
+          const SizedBox(height: 16),
+          if (vocab.isEmpty)
+            Text('未抽取到英文词汇。', style: TextStyle(color: p.textSecondary))
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => openWord(context, ref, entry),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          entry.word,
-                          style:
-                              scope?.wordStyle(
-                                TextStyle(
-                                  fontSize: wordFontSize,
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.15,
-                                  letterSpacing: -0.4,
-                                  color: p.textPrimary,
-                                ),
-                              ) ??
-                              TextStyle(
-                                fontSize: wordFontSize,
-                                fontWeight: FontWeight.w600,
-                                height: 1.15,
-                                letterSpacing: -0.4,
-                                color: p.textPrimary,
-                              ),
-                        ),
-                        if (entry.phonetic != null) ...[
-                          const SizedBox(height: AppSpace.xs),
-                          Text(
-                            '/${entry.phonetic}/',
-                            style: AppType.phonetic.copyWith(
-                              color: p.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                for (final (word, count) in vocab)
+                  ActionChip(
+                    label: Text('$word · $count'),
+                    onPressed: () {
+                      final (entry, _) = dict.lookup(word);
+                      if (entry != null) {
+                        openWord(context, ref, entry, queryForm: word);
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('「$word」未收录于离线词库')),
+                        );
+                      }
+                    },
                   ),
-                ),
-                GlassIconButton(
-                  icon: Icons.volume_up_outlined,
-                  tooltip: preferUk ? '英音发音' : '美音发音',
-                  color: p.brand,
-                  size: 40,
-                  iconSize: 20,
-                  onPressed: () => ref
-                      .read(pronouncerProvider)
-                      .speak(entry.word, preferUk: preferUk, online: online),
-                ),
-                const SizedBox(width: AppSpace.sm),
-                GlassIconButton(
-                  icon: isFavorite ? Icons.bookmark : Icons.bookmark_border,
-                  tooltip: isFavorite ? '移出生词本' : '加入生词本',
-                  color: isFavorite ? p.brand : p.textSecondary,
-                  size: 40,
-                  iconSize: 20,
-                  onPressed: () =>
-                      ref.read(favoritesProvider.notifier).toggle(entry.word),
-                ),
               ],
             ),
-            const SizedBox(height: AppSpace.md),
-            Text.rich(
-              TextSpan(
-                children: [
-                  if (pos.isNotEmpty)
-                    TextSpan(
-                      text: '$pos.  ',
-                      style: AppType.pos.copyWith(color: p.brand),
-                    ),
-                  TextSpan(
-                    text: senses.take(senseLimit).join('；'),
-                    style: AppType.body.copyWith(color: p.textPrimary),
-                  ),
-                ],
-              ),
-            ),
-            if (size != DailyWordSize.small &&
-                online != null &&
-                online.examples.isNotEmpty) ...[
-              const SizedBox(height: AppSpace.md),
-              Text(
-                online.examples.first,
-                style: AppType.secondary.copyWith(
-                  color: p.textSecondary,
-                  height: 1.55,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
-          ],
-        ),
+          const SizedBox(height: 24),
+          Text(
+            '原文预览',
+            style: TextStyle(fontWeight: FontWeight.w600, color: p.textPrimary),
+          ),
+          const SizedBox(height: 8),
+          SelectableText(
+            text.length > 3000 ? '${text.substring(0, 3000)}…' : text,
+            style: TextStyle(color: p.textSecondary, height: 1.5),
+          ),
+        ],
       ),
     );
   }

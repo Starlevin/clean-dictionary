@@ -1,13 +1,13 @@
+import '../app_name.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/import_export.dart';
 import '../data/platform_files.dart';
+import '../data/pronunciation.dart';
 import '../design_tokens.dart';
 import '../providers/providers.dart';
-import 'ai_settings_page.dart';
 import 'appearance_lab_page.dart';
-import 'prompt_manager_page.dart';
 
 /// 设置页：发音偏好、清除历史、关于。
 class SettingsPage extends ConsumerWidget {
@@ -18,6 +18,7 @@ class SettingsPage extends ConsumerWidget {
     final p = Palette.of(context);
     final preferUk = ref.watch(preferUkProvider).value ?? false;
     final dictCount = ref.watch(dictionaryProvider).value?.entries.length;
+    final ttsAvailability = ref.watch(ttsVoiceAvailabilityProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('设置')),
       body: ListView(
@@ -57,7 +58,7 @@ class SettingsPage extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '点发音按钮时优先播放的口音',
+                        '本机 TTS 离线音色（英 en-GB / 美 en-US），点发音按钮时优先的口音',
                         style: AppType.caption.copyWith(color: p.textSecondary),
                       ),
                     ],
@@ -74,6 +75,26 @@ class SettingsPage extends ConsumerWidget {
                       ref.read(preferUkProvider.notifier).set(s.first),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.pageMargin,
+              AppSpace.sm,
+              AppSpace.pageMargin,
+              0,
+            ),
+            child: Text(
+              ttsAvailability.when(
+                data: (a) => a == null
+                    ? '离线音色状态未知（无法查询本机 TTS 引擎）'
+                    : '离线音色：英音 en-GB ${a.uk ? '可用' : '缺失'} · '
+                          '美音 en-US ${a.us ? '可用' : '缺失'}'
+                          '（需联网的音色不使用，缺失时不以另一口音冒充）',
+                loading: () => '离线音色状态查询中…',
+                error: (_, _) => '离线音色状态未知（查询失败）',
+              ),
+              style: AppType.caption.copyWith(color: p.textTertiary),
             ),
           ),
           const SizedBox(height: AppSpace.sectionGap),
@@ -121,36 +142,19 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppSpace.sectionGap),
-          _groupTitle(context, 'AI 助手'),
-          ListTile(
-            leading: const Icon(Icons.auto_awesome_outlined),
+          _groupTitle(context, '首页'),
+          SwitchListTile(
+            secondary: const Icon(Icons.waving_hand_outlined),
             title: Text(
-              'AI 服务（BYOK）',
+              '本地问候',
               style: AppType.body.copyWith(color: p.textPrimary),
             ),
             subtitle: Text(
-              '配置 OpenAI 兼容接口 / Claude / Gemini，未配置不影响查词',
+              '按当地时间显示一句问候，纯本地生成，不联网',
               style: AppType.caption.copyWith(color: p.textSecondary),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const AiSettingsPage())),
-          ),
-          ListTile(
-            leading: const Icon(Icons.bolt_outlined),
-            title: Text(
-              '快捷提示词',
-              style: AppType.body.copyWith(color: p.textPrimary),
-            ),
-            subtitle: Text(
-              '自定义、收藏、排序与默认模型',
-              style: AppType.caption.copyWith(color: p.textSecondary),
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PromptManagerPage()),
-            ),
+            value: ref.watch(greetingEnabledProvider).value ?? true,
+            onChanged: (v) => ref.read(greetingEnabledProvider.notifier).set(v),
           ),
           const SizedBox(height: AppSpace.sectionGap),
           _groupTitle(context, '数据'),
@@ -200,7 +204,7 @@ class SettingsPage extends ConsumerWidget {
               style: AppType.body.copyWith(color: p.textPrimary),
             ),
             subtitle: Text(
-              '生词本 + 历史 + 设置，不含 API Key',
+              '生词本 + 历史 + 设置',
               style: AppType.caption.copyWith(color: p.textSecondary),
             ),
             onTap: () => _exportBackup(context, ref),
@@ -220,17 +224,75 @@ class SettingsPage extends ConsumerWidget {
               horizontal: AppSpace.pageMargin,
             ),
             child: Text(
-              'Lexisle 是一款离线优先的英汉词典。离线词库来自开源项目 '
-              'ECDICT（MIT License），发音、例句与同义词由 '
-              'dictionaryapi.dev 在线补充，离线时自动隐藏。'
-              '液态玻璃界面来自 FlClash 作者 chen08209 的 prism_ui（GPL-3.0）。'
-              '无广告、无会员弹窗、无需登录，打开即可离线查词。'
-              '暂未支持：划词查询、拍照翻译。',
+              'Lexisle $kAppVersion：离线英汉/汉英词典，无广告、'
+              '无会员、无需登录，查词不联网。\n\n'
+              '数据与许可：\n'
+              '· 词库 ECDICT（skywind3000/ECDICT，MIT License，保留版权与'
+              '许可声明；其数据为多源汇编）。\n'
+              '· 汉英词库 CC-CEDICT 完整索引 125,571 条：CC-CEDICT, maintained '
+              'by the CC-CEDICT community, published by MDBG. Referenced '
+              'work: CEDICT © 1997, 1998 Paul Andrew Denisowski. '
+              '出处 https://www.mdbg.net/chinese/dictionary?page=cc-cedict ，'
+              '许可 CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ 。'
+              '本索引为全量条目（去量词段、义项合并、gzip TSV 存储），为改编数据，'
+              '沿用 CC BY-SA 4.0。英文词条反查来自 ECDICT。\n'
+              '· 例句为本项目手写原创双语例句；Tatoeba（CC BY 2.0 FR）'
+              '子集待后续引入并署名。\n'
+              '· 英美音标差异表为手工核对，参照 Wiktionary（CC BY-SA）'
+              '核对；表外词只显示单一音标。\n'
+              '· 发音：33 段随包真人录音（21 拼写、11 词英美双口音）（Wikimedia Commons / Lingua Libre，'
+              '逐条署名见下方「真人录音署名与许可」）优先，缺音退本机离线 '
+              'TTS 合成（en-GB / en-US），按钮标明真人/TTS/缺失，无在线录音。\n'
+              '· 英英释义截断修复 2,693 条来自 Princeton WordNet 3.0 '
+              '（完整许可证随包 assets/LICENSE-WORDNET-3.0.txt）；'
+              'bank 金融义、record 动词义及高频功能词核心简明义为本项目自编，'
+              '非 WordNet。\n'
+              '· 日常/学术直查补齐（online、internet、app、VPN、AI、'
+              'log in 等 28 组）为本项目自编精校简明义与例句，单一音标'
+              '未区分英美，无考试标签。\n'
+              '· 本地 OCR 尚未实现（离线引擎未随包），不假装识词；'
+              '文档附件可本地提取文本与词汇。\n'
+              '· 界面库 prism_ui（GPL-3.0），本项目整体 GPL-3.0。\n\n'
+              '暂未支持：划词查询、本地 OCR。',
               style: AppType.secondary.copyWith(
                 color: p.textSecondary,
                 height: 1.6,
               ),
             ),
+          ),
+          ExpansionTile(
+            title: Text(
+              '真人录音署名与许可（33 段）',
+              style: AppType.body.copyWith(color: p.textPrimary),
+            ),
+            subtitle: Text(
+              '逐条作者 / 许可 / 来源 / 修改说明，离线可读；'
+              '完整清单随包 assets/audio/manifest.json 与 NOTICE.txt',
+              style: AppType.caption.copyWith(color: p.textSecondary),
+            ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.pageMargin,
+                ),
+                child: SelectableText(
+                  [
+                    for (final c in kHumanAudioClips)
+                      '${c.word}${c.pos != null ? ' (${c.pos})' : ''} · '
+                          '${c.uk ? 'en-GB' : 'en-US'} · ${c.credit} · '
+                          '${c.license}'
+                          '${c.licenseUrl.isNotEmpty ? ' ${c.licenseUrl}' : ''}\n'
+                          '来源 ${c.source}\n'
+                          '修改：${c.modifications}',
+                  ].join('\n\n'),
+                  style: AppType.caption.copyWith(
+                    color: p.textSecondary,
+                    height: 1.6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.md),
+            ],
           ),
         ],
       ),

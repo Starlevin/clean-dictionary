@@ -52,7 +52,7 @@ class WordEntry {
     return groups;
   }
 
-  /// 一行简明义（联想列表 / 每日一词用）。
+  /// 一行简明义（联想列表用）。
   String get briefSense {
     final groups = senseGroups;
     if (groups.isEmpty) return translation;
@@ -61,7 +61,12 @@ class WordEntry {
     return pos.isEmpty ? head : '$pos. $head';
   }
 
-  /// 词形变化解析：[(中文名, 形式)]。
+  /// 词形变化解析：[(中文名, 形式)]，全部展示可读形态名称，
+  /// 不裸露 ECDICT exchange 代码（如 wanted 的 1:pd）。
+  /// 代码表：p 过去式 / d 过去分词 / i 现在分词 / 3 第三人称单数 /
+  /// s 复数 / r 比较级 / t 最高级 / 0 原形 / f 复数（变体）；
+  /// 1 的值是本词形承担的形态代码串（pd=过去式+过去分词，
+  /// s3=复数+第三人称单数等），逐字解码为可读名。
   List<(String, String)> get exchangeForms {
     const names = {
       'p': '过去式',
@@ -72,7 +77,7 @@ class WordEntry {
       'r': '比较级',
       't': '最高级',
       '0': '原形',
-      '1': '词形变化',
+      'f': '复数',
     };
     final raw = exchange;
     if (raw == null || raw.isEmpty) return const [];
@@ -80,9 +85,23 @@ class WordEntry {
     for (final part in raw.split('/')) {
       final i = part.indexOf(':');
       if (i <= 0) continue;
-      final name = names[part.substring(0, i)];
+      final code = part.substring(0, i);
       final form = part.substring(i + 1);
-      if (name != null && form.isNotEmpty && form != word) {
+      if (form.isEmpty) continue;
+      if (code == '1') {
+        final readable = [
+          for (final c in form.split(''))
+            if (names[c] != null) names[c]!,
+        ];
+        if (readable.isNotEmpty) {
+          forms.add(('本词形为', readable.join('、')));
+        }
+        continue;
+      }
+      final name = names[code];
+      // 已知错误词形不展示（数据管线已排除，这里再兜底）。
+      const badForms = {'feets', 'mader', 'gones', 'bthe', 'childrens'};
+      if (name != null && form != word && !badForms.contains(form)) {
         forms.add((name, form));
       }
     }
@@ -108,36 +127,4 @@ class WordEntry {
         if (names[t] != null) names[t]!,
     ];
   }
-}
-
-/// 在线补充信息（dictionaryapi.dev），拿不到时为 null，静默隐藏。
-class OnlineEntry {
-  const OnlineEntry({
-    this.audioUk,
-    this.audioUs,
-    this.phoneticUk,
-    this.phoneticUs,
-    this.examples = const [],
-    this.synonyms = const [],
-    this.antonyms = const [],
-  });
-
-  final String? audioUk;
-  final String? audioUs;
-
-  /// 在线音标文本（带斜杠），英/美分开；拿不到为 null。
-  final String? phoneticUk;
-  final String? phoneticUs;
-  final List<String> examples;
-  final List<String> synonyms;
-  final List<String> antonyms;
-
-  bool get isEmpty =>
-      audioUk == null &&
-      audioUs == null &&
-      phoneticUk == null &&
-      phoneticUs == null &&
-      examples.isEmpty &&
-      synonyms.isEmpty &&
-      antonyms.isEmpty;
 }

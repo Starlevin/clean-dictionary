@@ -1,0 +1,178 @@
+Lexisle | English pronunciation QA samples only | 2026-12-12
+13 human pronunciation candidates; 12 US + 1 GB, 11 written word forms. No synthetic audio. Not device-tested.
+Regional evidence: Commons description or source Wiktionary pronunciation row for Lingua Libre.
+CC BY-SA files retain the title, author, source, individual license and links listed below. Each original is byte-for-byte unchanged. Adaptations of these recordings must comply with the respective license. Public-domain GB tomato was processed as stated.
+These files are not endorsed by Wikimedia or their contributors. No part of the dictionary app or user data is included.
+
+audio/En-us-car.ogg | car | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-car.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-tomato.ogg | tomato | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-tomato.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/GB-tomato-filtered.wav | tomato | en-GB | Celestianpower | Public domain (PD-self)
+https://commons.wikimedia.org/wiki/File:En-uk-tomato.ogg
+
+Public-domain source: DC removal 72 Hz highpass, conservative noise attenuation, keep 340–1270ms, edge fade, normalized peak, PCM16 mono 16kHz.
+
+audio/LL-Q1860_(eng)-Persent101-cats.wav | cats | en-US | Persent101 (Lingua Libre) | CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:LL-Q1860_(eng)-Persent101-cats.wav
+https://creativecommons.org/licenses/by-sa/4.0/
+None — original file bytes
+
+audio/En-us-dogs.ogg | dogs | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-dogs.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-boxes.ogg | boxes | en-US | TreeMama | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-boxes.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-walked.ogg | walked | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-walked.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-played.ogg | played | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-played.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-wanted.ogg | wanted | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-wanted.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-back.ogg | back | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-back.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-next.ogg | next | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-next.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+None — original file bytes
+
+audio/En-us-record-noun.ogg | record | en-US | Dvortygirl | Public domain (PD-self)
+https://commons.wikimedia.org/wiki/File:En-us-record-noun.ogg
+
+None — original file bytes
+
+audio/En-us-record-verb.ogg | record | en-US | Dvortygirl | Public domain (PD-self)
+https://commons.wikimedia.org/wiki/File:En-us-record-verb.ogg
+
+None — original file bytes
+
+--- Additional 20 clips (10 GB/US pairs, 2026-12-12) ---
+Lexisle · Additional public human pronunciations for offline QA
+Wikimedia Commons file pages and individual usage terms are listed below. Retain these credits with any bundled sounds.
+U.S. recordings by Dvortygirl: CC BY-SA 3.0 Unported, no modifications. Share derivative recordings under an applicable compatible license.
+British recordings by Association Shtooka, Judith Franck, London, England: CC BY 3.0 United States, no modifications. U.S. in that license denotes the legal port, not the voice accent.
+No endorsement by the contributors or Wikimedia is implied. Public recorded speech only. Licensed per file, not as a single blanket license.
+Each audio file has a speaking region identified on its own source page. No speaker cloning or model-generated speech.
+
+File:En-uk-apple.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-apple.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-apple.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-apple.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Own work. Original audio supplied unchanged.
+
+File:En-uk-bank.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-bank.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-bank.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-bank.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Own work. Original audio supplied unchanged.
+
+File:En-uk-book.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-book.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-book.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-book.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Own work. Original audio supplied unchanged.
+
+File:En-uk-computer.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-computer.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-computer.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-computer.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Self, recorded using the program Shtooka .. Original audio supplied unchanged.
+
+File:En-uk-he.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-he.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-he.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-he.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Own work. Original audio supplied unchanged.
+
+File:En-uk-it.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-it.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-it.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-it.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Own work. Original audio supplied unchanged.
+
+File:En-uk-more.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-more.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-more.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-more.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Own work. Original audio supplied unchanged.
+
+File:En-uk-student.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-student.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-student.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-student.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Self, recorded using the program Shtooka .. Original audio supplied unchanged.
+
+File:En-uk-teacher.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-teacher.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-teacher.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-teacher.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Self, recorded using the program Shtooka .. Original audio supplied unchanged.
+
+File:En-uk-water.ogg | en-GB | Association Shtooka, Judith Franck | CC BY 3.0 us
+https://commons.wikimedia.org/wiki/File:En-uk-water.ogg
+https://creativecommons.org/licenses/by/3.0/us/deed.en
+Source: Shtooka Project. Original audio supplied unchanged.
+
+File:En-us-water.ogg | en-US | Dvortygirl | CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:En-us-water.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Source: Own work. Original audio supplied unchanged.

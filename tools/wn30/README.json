@@ -1,0 +1,15 @@
+{
+  "source": "Princeton WordNet 3.0",
+  "archive_url": "https://wordnetcode.princeton.edu/3.0/WNdb-3.0.tar.gz",
+  "archive_sha256": "658b1ba191f5f98c2e9bae3e25c186013158f30ef779f191d2a44e5d25046dc8",
+  "license": "LICENSE-WORDNET-3.0.txt",
+  "schema": "Read-only reference evidence. One complete WordNet gloss per exact match; not an application or an installation patch.",
+  "eligibility": "NFKC casefold lemma, same POS code including adjective satellite s, literal original English definition prefix >=65 chars and only one matching synset, suffix-ending ellipsis required. Do not auto-apply if old line digest differs. Check idioms, examples, labels, age-appropriateness and senses before inclusion.",
+  "source_usage": "Full English gloss is copied unchanged. Do not remove WordNet notices when using any subset of this data. English examples must not be labelled bilingual. Contacts, branding, or endorsement are not implied.",
+  "baseline_version": "0.7.1+9",
+  "total_truncated_fragments": 2835,
+  "exact_reference_fragments": 2693,
+  "complete_lemmas": 2499,
+  "complete_lemmas_exam_tag": 581,
+  "excluded_fragments": 142
+}

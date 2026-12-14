@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -91,6 +90,12 @@ class AppearanceNotifier extends AsyncNotifier<AppearanceState> {
         // 损坏的外观 JSON 回退默认，不影响其它数据。
       }
     } else {
+      // 全新安装首次默认：经典预设（OLED 纯黑 + 悬浮胶囊底栏），
+      // 与首页经典布局对齐；已保存配置走上面分支，显式偏好保留。
+      final classic = AppearancePresets.classic();
+      config = classic.config;
+      homeLayout = classic.homeLayout;
+      activePresetName = classic.name;
       // 旧版本迁移：只有 glass_quality 整数档位时映射到 glassTier。
       config = config.copyWith(
         glassTier: switch (storage.glassQuality.clamp(0, 2)) {
@@ -98,6 +103,19 @@ class AppearanceNotifier extends AsyncNotifier<AppearanceState> {
           2 => GlassTier.high,
           _ => GlassTier.standard,
         },
+      );
+    }
+    // 0.11.5 底部胶囊迁移：旧版经典预设默认标准文字栏，用户
+    // 反馈底部应是胶囊。仅当经典预设仍激活（从未手动改过
+    // 外观，手动改动会清空 activePresetName）且导航为标准栏
+    // 时迁为悬浮胶囊；用户显式选的标准/紧凑栏保留不动。
+    if (activePresetName == AppearancePresets.classic().name &&
+        config.navStyle == NavStyle.standard) {
+      config = config.copyWith(
+        navStyle: NavStyle.floating,
+        navWidthFactor: config.navWidthFactor == 0.94
+            ? 0.86
+            : config.navWidthFactor,
       );
     }
     // density 双向同步以 config 为准。
@@ -426,18 +444,9 @@ final homeLayoutProvider = Provider<HomeLayoutConfig>(
 /// 系统动态取色种子（ARGB int）。Android 12+ 返回系统色板主色，
 /// 不支持的平台/版本返回 null —— B 部分据此隐藏动态取色开关，
 /// 不做假开关。
-final dynamicSeedProvider = FutureProvider<int?>((ref) async {
-  try {
-    final palette = await DynamicColorPlugin.getCorePalette();
-    if (palette != null) {
-      return palette.toColorScheme().primary.toARGB32();
-    }
-    final accent = await DynamicColorPlugin.getAccentColor();
-    return accent?.toARGB32();
-  } catch (_) {
-    return null;
-  }
-});
+/// 基础验收版已移除 dynamic_color 依赖（离线构建缺其原生构件），
+/// 系统动态取色回退为固定配色；配置项保留，恢复依赖后接回。
+final dynamicSeedProvider = FutureProvider<int?>((ref) async => null);
 
 /// 当前亮度下实际生效的主题种子色（ARGB int），null = 默认色板。
 /// 优先级：自定义 brandColor > 壁纸取色 > 系统动态色。

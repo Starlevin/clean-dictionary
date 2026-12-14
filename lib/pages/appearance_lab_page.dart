@@ -83,7 +83,7 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
                 _glassSection(context, config, appearance),
                 _navSection(context, config),
                 _fontSection(context, config),
-                _homeSection(context),
+                _homeSection(context, config),
                 _shareSection(context, appearance),
               ],
             ),
@@ -94,7 +94,7 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
   }
 
   // -------------------------------------------------------------------------
-  // 实时预览：壁纸层 + 玻璃搜索框 + 每日一词样 + 按钮 + 导航样
+  // 实时预览：壁纸层 + 玻璃搜索框 + 单词样 + 按钮 + 导航样
   // -------------------------------------------------------------------------
 
   Widget _preview(
@@ -158,7 +158,7 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '查单词、短语、句子，或直接提问',
+                                  '查单词或短语，长句逐词对照',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: AppType.bodySmall.copyWith(
@@ -228,13 +228,22 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          child: Row(
+          child: Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.sm,
             children: [
-              for (final preset in HomePreset.values) ...[
-                Expanded(child: _presetCard(context, appearance, preset)),
-                if (preset != HomePreset.values.last)
-                  const SizedBox(width: AppSpace.sm),
-              ],
+              // 极简 / 经典 / 学习 + 壁纸玻璃 / 纸感。
+              for (final preset in const [
+                HomePreset.minimal,
+                HomePreset.classic,
+                HomePreset.study,
+                HomePreset.wallpaperGlass,
+                HomePreset.paper,
+              ])
+                SizedBox(
+                  width: 104,
+                  child: _presetCard(context, appearance, preset),
+                ),
             ],
           ),
         ),
@@ -305,9 +314,11 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
     final active = appearance.activePresetName == pkg.name;
     final (icon, label) = switch (preset) {
       HomePreset.classic => (Icons.menu_book_outlined, '经典'),
-      HomePreset.ai => (Icons.auto_awesome_outlined, 'AI'),
+      HomePreset.ai => (Icons.menu_book_outlined, '经典'),
       HomePreset.wallpaperGlass => (Icons.wallpaper_outlined, '壁纸玻璃'),
       HomePreset.paper => (Icons.article_outlined, '纸感'),
+      HomePreset.minimal => (Icons.spa_outlined, '极简'),
+      HomePreset.study => (Icons.school_outlined, '学习'),
     };
     return InkWell(
       onTap: () => _notifier.applyPreset(preset),
@@ -394,10 +405,10 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
         LabChips<AppThemeMode>(
           label: '主题模式',
           options: const [
-            (AppThemeMode.system, '跟随系统'),
-            (AppThemeMode.light, '浅色'),
-            (AppThemeMode.dark, '深色'),
             (AppThemeMode.oled, 'OLED 纯黑'),
+            (AppThemeMode.light, '纸白浅色'),
+            (AppThemeMode.dark, '中性深色'),
+            (AppThemeMode.system, '跟随系统'),
           ],
           selected: config.themeMode,
           onSelected: (v) => _update((c) => c.copyWith(themeMode: v)),
@@ -757,13 +768,13 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
     return LabSection(
       title: '底部导航',
       subtitle:
-          '悬浮 Dock 的高度由外层缩放实现，极端值下图标会被纵向拉伸；'
+          '默认悬浮胶囊；悬浮 Dock 的高度由外层缩放实现，极端值下图标会被纵向拉伸；'
           '实底/紧凑栏贴边显示，宽度与边距只对悬浮 Dock 生效。',
       children: [
         LabChips<NavStyle>(
           label: '导航样式',
           options: const [
-            (NavStyle.floating, '悬浮玻璃'),
+            (NavStyle.floating, '悬浮胶囊'),
             (NavStyle.standard, '实底栏'),
             (NavStyle.compact, '紧凑栏'),
           ],
@@ -906,7 +917,7 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
   // 首页布局入口
   // -------------------------------------------------------------------------
 
-  Widget _homeSection(BuildContext context) {
+  Widget _homeSection(BuildContext context, AppearanceConfig config) {
     final p = Palette.of(context);
     return LabSection(
       title: '首页布局',
@@ -940,7 +951,7 @@ class _AppearanceLabPageState extends ConsumerState<AppearanceLabPage> {
     return LabSection(
       title: '主题分享',
       subtitle:
-          '主题包只含外观与首页布局，不含生词、历史、提示词或 API Key；'
+          '主题包只含外观与首页布局，不含生词、历史等个人数据；'
           '本地壁纸图片路径不会导出。',
       children: [
         ListTile(

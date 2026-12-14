@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../appearance/appearance_scope.dart';
 import '../design_tokens.dart';
@@ -54,96 +53,164 @@ class _HomePageState extends ConsumerState<HomePage> {
       }
     }
 
-    final body = IndexedStack(
-      index: _tab,
-      children: [
-        SearchPage(onOpenTab: _select),
-        WordListPage(
-          title: '生词本',
-          words: ref.watch(favoritesProvider),
-          emptyIcon: Icons.bookmark_border,
-          emptyText: '还没有生词\n查词时点书签就能收进来',
-          showExport: true,
-          trailingBuilder: (context, ref, entry) => AppIconButton(
-            icon: Icons.bookmark,
-            tooltip: '移出生词本',
-            color: p.brand,
-            onPressed: () =>
-                ref.read(favoritesProvider.notifier).toggle(entry.word),
+    // 列表底部留白契约（0.11.3 玻璃修复）：玻璃导航悬在内容
+    // 上方，滚动内容必须能从其下方经过，prism 采样层才采得到
+    // 变化的背景做折射。此前 body 被 Padding 扣掉 Dock 高度、
+    // 标准底栏由 Scaffold 预留，导航背后只有静态壁纸，滚动
+    // 四次停帧像素完全相同、折射参数看不出变化。现在内容全高
+    // 滚动，导航高度+边距+安全区经 MediaQuery.padding.bottom
+    // 下发，各列表底部留白扣掉后滚到底最后一行完整露出。
+    // 玻璃关闭（实底栏）时仍由 Scaffold 预留，不遮内容。
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final glassOn = appearance.effectiveGlassTier != GlassTier.off;
+    final barHeight = appearance.homeLayout.preset == HomePreset.classic &&
+            config.navStyle != NavStyle.compact
+        ? 58.0
+        : config.navStyle == NavStyle.compact
+        ? config.navHeight.clamp(48, 64).toDouble()
+        : config.navHeight;
+    final navInset = switch (config.navStyle) {
+      NavStyle.floating => config.navHeight + config.navMargin + safeBottom,
+      NavStyle.standard || NavStyle.compact =>
+        glassOn ? barHeight + safeBottom : safeBottom,
+    };
+    final media = MediaQuery.of(context);
+    final body = MediaQuery(
+      data: media.copyWith(padding: media.padding.copyWith(bottom: navInset)),
+      child: IndexedStack(
+        index: _tab,
+        children: [
+          SearchPage(onOpenTab: _select),
+          WordListPage(
+            title: '生词本',
+            words: ref.watch(favoritesProvider),
+            emptyIcon: Icons.bookmark_border,
+            emptyText: '还没有生词\n查词时点书签就能收进来',
+            showExport: true,
+            trailingBuilder: (context, ref, entry) => AppIconButton(
+              icon: Icons.bookmark,
+              tooltip: '移出生词本',
+              color: p.brand,
+              onPressed: () =>
+                  ref.read(favoritesProvider.notifier).toggle(entry.word),
+            ),
           ),
-        ),
-        WordListPage(
-          title: '历史',
-          words: ref.watch(historyProvider),
-          emptyIcon: Icons.history,
-          emptyText: '还没有查词记录',
-          onClear: () => ref.read(historyProvider.notifier).clear(),
-          trailingBuilder: (context, ref, entry) => AppIconButton(
-            icon: Icons.close,
-            tooltip: '删除这条历史',
-            color: p.textTertiary,
-            onPressed: () =>
-                ref.read(historyProvider.notifier).remove(entry.word),
+          WordListPage(
+            title: '历史',
+            words: ref.watch(historyProvider),
+            emptyIcon: Icons.history,
+            emptyText: '还没有查词记录',
+            onClear: () => ref.read(historyProvider.notifier).clear(),
+            trailingBuilder: (context, ref, entry) => AppIconButton(
+              icon: Icons.close,
+              tooltip: '删除这条历史',
+              color: p.textTertiary,
+              onPressed: () =>
+                  ref.read(historyProvider.notifier).remove(entry.word),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
 
     return switch (config.navStyle) {
       NavStyle.floating => Scaffold(
-        // 浮动液态玻璃 Dock 悬在内容上方，列表从其下方滚动经过产生折射；
-        // 各页列表底部已留出 Dock 高度，避免最后一行被遮住。
+        // 浮动液态玻璃 Dock 悬在内容上方，列表从其下方滚动经过
+        // 产生折射；列表底部留白已扣 Dock 高度+边距+安全区，
+        // 滚到底最后一行完整露出。
         body: Stack(
           children: [
             body,
             Positioned(
               left: 0,
               right: 0,
-              // prism Dock 内部自带约 21dp 底部边距（与系统安全区取大者），
-              // 这里用负偏移把总边距对齐到配置的 navMargin；
-              // 安全区更大时实际边距会相应变大（无法小于安全区）。
-              bottom: config.navMargin - 21,
+              bottom: config.navMargin + safeBottom,
               child: _floatingDock(context, config),
             ),
           ],
         ),
       ),
       NavStyle.standard || NavStyle.compact => Scaffold(
+        // 玻璃开启时 extendBody：内容滚到玻璃底栏下方被采样折射；
+        // 关闭时实底栏预留高度，不遮内容。
+        extendBody: glassOn,
         body: body,
         bottomNavigationBar: _bottomBar(context, config, appearance),
       ),
     };
   }
 
-  /// 悬浮 Dock：prism NavigationDock 本身不暴露宽度/高度/纯图标参数，
-  /// 用外层约束适配：
-  /// - 宽度：FractionallySizedBox 按 navWidthFactor 收窄（Dock 居中）；
-  /// - 高度：Transform 纵向缩放对齐 navHeight（Dock 本体约 62dp，
-  ///   极端值下图标/标签会被纵向拉伸或压扁，外观实验室有说明）；
-  /// - 纯图标：标签传空字符串隐藏文字（Dock 高度不变）。
+  /// 悬浮 Dock：自有液态玻璃胶囊（GlassSurface -> prism 真
+  /// Shader），外观实验室的折射/模糊/不透明度参数真实作用于
+  /// 导航。此前用 prism NavigationDock，其样式为库内固定
+  /// LiquidGlassStyle.pill，折射滑杆 0->138 对导航毫无作用；
+  /// 且 body 被 Padding 扣高，背后只有静态壁纸。选中项为
+  /// 冰蓝点亮的滑动指示 pill，标签可关（纯图标）。
   Widget _floatingDock(BuildContext context, AppearanceConfig config) {
-    return Transform.scale(
-      scaleY: (config.navHeight / 62).clamp(0.75, 1.45).toDouble(),
-      alignment: Alignment.bottomCenter,
-      child: FractionallySizedBox(
-        widthFactor: config.navWidthFactor.clamp(0.5, 1.0).toDouble(),
-        child: prism.NavigationDock(
-          selectedIndex: _tab,
-          onSelected: _select,
-          destinations: [
-            prism.NavigationDockDestination(
-              glyph: DockGlyphs.search,
-              label: config.navIconOnly ? '' : '查词',
-            ),
-            prism.NavigationDockDestination(
-              glyph: DockGlyphs.bookmark,
-              label: config.navIconOnly ? '' : '生词本',
-            ),
-            prism.NavigationDockDestination(
-              glyph: DockGlyphs.history,
-              label: config.navIconOnly ? '' : '历史',
-            ),
-          ],
+    final p = Palette.of(context);
+    const items = [
+      (Icons.search, '查词'),
+      (Icons.bookmark_border, '生词本'),
+      (Icons.history, '历史'),
+    ];
+    return FractionallySizedBox(
+      widthFactor: config.navWidthFactor.clamp(0.5, 1.0).toDouble(),
+      child: GlassSurface(
+        key: const ValueKey('floating-glass-dock'),
+        thick: true,
+        borderRadius: BorderRadius.circular(config.navHeight / 2),
+        child: SizedBox(
+          height: config.navHeight.clamp(52, 80).toDouble(),
+          child: Row(
+            children: [
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _select(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _tab == i
+                            ? p.brand.withValues(alpha: 0.22)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(
+                          config.navHeight / 2,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            items[i].$1,
+                            size: 22,
+                            color: _tab == i ? p.brand : p.textSecondary,
+                          ),
+                          if (!config.navIconOnly)
+                            Text(
+                              items[i].$2,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: _tab == i
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                                color: _tab == i
+                                    ? p.textPrimary
+                                    : p.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -160,6 +227,67 @@ class _HomePageState extends ConsumerState<HomePage> {
     final p = Palette.of(context);
     final compact = config.navStyle == NavStyle.compact;
     final glass = appearance.effectiveGlassTier != GlassTier.off;
+    // 经典预设：有道式纯文字 tab（选中加粗 + 短下划线），玻璃材质底。
+    if (appearance.homeLayout.preset == HomePreset.classic && !compact) {
+      const labels = ['首页', '生词本', '历史'];
+      final row = SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 58,
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Expanded(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _select(i),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          labels[i],
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: _tab == i
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: _tab == i ? p.textPrimary : p.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          width: _tab == i ? 22 : 0,
+                          height: 3,
+                          decoration: BoxDecoration(
+                            color: p.brand,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (glass) {
+        return GlassSurface(
+          thick: true,
+          borderRadius: BorderRadius.zero,
+          child: row,
+        );
+      }
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.surface,
+          border: Border(top: BorderSide(color: p.divider)),
+        ),
+        child: row,
+      );
+    }
     final bar = NavigationBar(
       selectedIndex: _tab,
       onDestinationSelected: _select,

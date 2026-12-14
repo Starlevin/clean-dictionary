@@ -86,7 +86,9 @@ prism.LiquidGlassStyle glassStyle(
   final tintBase = cfg.tintColor != null
       ? Color(cfg.tintColor!)
       : (dark ? p.surface : Colors.white);
-  final opacity = (params.opacity + (thick ? 0.12 : 0)).clamp(0.0, 0.97);
+  // thick 只微增不透明度：此前 +0.12 使标准档 tint 达 0.64，
+  // 叠加静态背景时折射几乎不可辨（0.11.3 装机复现）。
+  final opacity = (params.opacity + (thick ? 0.05 : 0)).clamp(0.0, 0.97);
   if (dark) {
     return prism.LiquidGlassStyle(
       tint: tintBase.withValues(alpha: opacity),
@@ -104,6 +106,7 @@ prism.LiquidGlassStyle glassStyle(
       hairlineSide: 0.75,
     );
   }
+  // 浅色收边：rim/hairline 压低，避免每个玻璃件都带一圈描边。
   return prism.LiquidGlassStyle(
     tint: tintBase.withValues(alpha: opacity),
     contrast: 0.4,
@@ -111,10 +114,10 @@ prism.LiquidGlassStyle glassStyle(
     refraction: params.refraction + (thick ? 12 : 0),
     bevel: params.thickness + (thick ? 4 : 0),
     saturation: 1.7,
-    rim: params.rimHighlight * 1.2,
+    rim: params.rimHighlight * 0.8,
     rimWidth: 1.2,
     dispersion: params.dispersion,
-    hairlineSide: 0.6,
+    hairlineSide: 0.4,
   );
 }
 
@@ -145,24 +148,24 @@ class GlassSurface extends ConsumerWidget {
     // 未指定半径时用配置默认圆角（默认 24，现有圆形按钮仍为正圆）。
     final radius = borderRadius ?? BorderRadius.circular(config.cornerRadius);
     if (tier == GlassTier.off) {
+      final dark = Theme.of(context).brightness == Brightness.dark;
       return DecoratedBox(
         decoration: BoxDecoration(
           color: p.surface,
           borderRadius: radius,
-          border: Border.all(color: p.divider),
+          // 浅色描边减半透明：只留一点轮廓，不满屏框线。
+          border: Border.all(
+            color: dark ? p.divider : p.divider.withValues(alpha: 0.55),
+          ),
           boxShadow: config.shadowStrength <= 0
               ? null
               : [
                   BoxShadow(
                     color: Colors.black.withValues(
-                      alpha:
-                          (Theme.of(context).brightness == Brightness.dark
-                              ? 0.18
-                              : 0.05) *
-                          config.shadowStrength,
+                      alpha: (dark ? 0.18 : 0.02) * config.shadowStrength,
                     ),
-                    blurRadius: 10 * config.shadowStrength,
-                    offset: const Offset(0, 3),
+                    blurRadius: (dark ? 10 : 20) * config.shadowStrength,
+                    offset: Offset(0, dark ? 3 : 2),
                   ),
                 ],
         ),
@@ -178,6 +181,8 @@ class GlassSurface extends ConsumerWidget {
       ),
       borderRadius: radius,
       pressed: pressed,
+      // 浅色软阴影：低透明、大模糊、小偏移，避开硬阴影廉价感；
+      // 深色维持原样。shadowStrength 滑杆仍等比作用。
       shadows: config.shadowStrength <= 0
           ? const []
           : [
@@ -186,11 +191,19 @@ class GlassSurface extends ConsumerWidget {
                   alpha:
                       (Theme.of(context).brightness == Brightness.dark
                           ? 0.22
-                          : 0.06) *
+                          : 0.02) *
                       config.shadowStrength,
                 ),
-                blurRadius: 14 * config.shadowStrength,
-                offset: Offset(0, 4 * config.shadowStrength),
+                blurRadius:
+                    (Theme.of(context).brightness == Brightness.dark
+                        ? 14
+                        : 22) *
+                    config.shadowStrength,
+                offset: Offset(
+                  0,
+                  (Theme.of(context).brightness == Brightness.dark ? 4 : 2) *
+                      config.shadowStrength,
+                ),
               ),
             ],
       child: child,
@@ -249,6 +262,8 @@ class _GlassIconButtonState extends State<GlassIconButton> {
           curve: spring > 0.66 ? Curves.easeOutBack : Curves.easeOutCubic,
           child: GlassSurface(
             pressed: _pressed,
+            // 图标按钮恒为圆形（有道式圆形玻璃钮），不受配置圆角影响。
+            borderRadius: BorderRadius.circular(widget.size / 2),
             child: SizedBox(
               width: widget.size,
               height: widget.size,

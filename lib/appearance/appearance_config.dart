@@ -63,7 +63,7 @@ enum ReduceMotion { system, on, off }
 enum WallpaperKind { none, builtin, image }
 
 /// 首页预设。
-enum HomePreset { classic, ai, wallpaperGlass, paper }
+enum HomePreset { classic, ai, wallpaperGlass, paper, minimal, study }
 
 /// 每日一词模块尺寸。
 enum DailyWordSize { small, medium, large }
@@ -88,25 +88,28 @@ abstract final class QuickActionIds {
   static const favorites = 'favorites';
   static const history = 'history';
   static const aiChat = 'aiChat';
+  static const prompts = 'prompts';
+  static const appearance = 'appearance';
+  static const settings = 'settings';
 
   static const all = [
     translate,
-    dailyWord,
     randomWord,
     learn,
     favorites,
     history,
-    aiChat,
+    appearance,
+    settings,
   ];
 
   static const labelsZh = {
     translate: '翻译',
-    dailyWord: '每日一词',
     randomWord: '随机一词',
     learn: '词汇学习',
     favorites: '生词本',
     history: '历史',
-    aiChat: 'AI 对话',
+    appearance: '外观',
+    settings: '全部功能',
   };
 }
 
@@ -414,7 +417,7 @@ class WallpaperConfig {
 class AppearanceConfig {
   const AppearanceConfig({
     this.version = currentVersion,
-    this.themeMode = AppThemeMode.system,
+    this.themeMode = AppThemeMode.oled,
     this.brandColor,
     this.useDynamicColor = false,
     this.useWallpaperColor = false,
@@ -448,10 +451,11 @@ class AppearanceConfig {
     this.detailBackground = DetailBackground.follow,
     this.detailBackgroundColor,
     this.reduceMotion = ReduceMotion.system,
+    this.animationSpeed = 1.0,
     this.autoDowngrade = true,
   });
 
-  static const currentVersion = 1;
+  static const currentVersion = 2;
 
   final int version;
   final AppThemeMode themeMode;
@@ -535,6 +539,9 @@ class AppearanceConfig {
 
   final ReduceMotion reduceMotion;
 
+  /// 动画速度倍率 0.5..2（页面/面板过渡时长按此缩放）。
+  final double animationSpeed;
+
   /// 掉帧时自动降玻璃档位（会话内降级，不改持久化配置）。
   final bool autoDowngrade;
 
@@ -587,6 +594,7 @@ class AppearanceConfig {
     DetailBackground? detailBackground,
     Object? detailBackgroundColor = _unset,
     ReduceMotion? reduceMotion,
+    double? animationSpeed,
     bool? autoDowngrade,
   }) {
     return AppearanceConfig(
@@ -635,6 +643,7 @@ class AppearanceConfig {
           ? this.detailBackgroundColor
           : detailBackgroundColor as int?,
       reduceMotion: reduceMotion ?? this.reduceMotion,
+      animationSpeed: animationSpeed ?? this.animationSpeed,
       autoDowngrade: autoDowngrade ?? this.autoDowngrade,
     ).sanitized();
   }
@@ -724,6 +733,7 @@ class AppearanceConfig {
           ? null
           : detailBackgroundColor! & 0xFFFFFFFF,
       reduceMotion: reduceMotion,
+      animationSpeed: animationSpeed.clamp(0.5, 2.0).toDouble(),
       autoDowngrade: autoDowngrade,
     );
   }
@@ -765,6 +775,7 @@ class AppearanceConfig {
     if (detailBackgroundColor != null)
       'detailBackgroundColor': detailBackgroundColor,
     'reduceMotion': reduceMotion.name,
+    'animationSpeed': animationSpeed,
     'autoDowngrade': autoDowngrade,
   };
 
@@ -896,6 +907,7 @@ class AppearanceConfig {
         m['reduceMotion'],
         d.reduceMotion,
       ),
+      animationSpeed: _clampD(m['animationSpeed'], d.animationSpeed, (min: 0.5, max: 2.0)),
       autoDowngrade: _asBool(m['autoDowngrade'], d.autoDowngrade),
     ).sanitized();
   }
@@ -941,6 +953,7 @@ class AppearanceConfig {
       other.detailBackground == detailBackground &&
       other.detailBackgroundColor == detailBackgroundColor &&
       other.reduceMotion == reduceMotion &&
+      other.animationSpeed == animationSpeed &&
       other.autoDowngrade == autoDowngrade;
 
   @override
@@ -979,6 +992,7 @@ class AppearanceConfig {
     detailBackground,
     detailBackgroundColor,
     reduceMotion,
+    animationSpeed,
     autoDowngrade,
   ]);
 }
@@ -1009,7 +1023,7 @@ class HomeModuleConfig {
 class HomeLayoutConfig {
   const HomeLayoutConfig({
     this.version = currentVersion,
-    this.preset = HomePreset.ai,
+    this.preset = HomePreset.classic,
     this.modules = defaultModules,
     this.quickActions = defaultQuickActions,
     this.dailyWordSize = DailyWordSize.medium,
@@ -1019,24 +1033,24 @@ class HomeLayoutConfig {
     this.density = UiDensity.standard,
   });
 
-  static const currentVersion = 1;
+  static const currentVersion = 2;
 
-  /// 与当前首页一致：欢迎 + 提示词 + 快捷入口 + 每日一词 + 最近查询，
-  /// 学习进度模块默认隐藏（B 部分实现后可打开）。
+  /// 简洁首页：问候短句 + 输入框 + 最多四个快捷入口 + 折叠最近查询。
+  /// welcome/prompts/dailyWord/progress 为旧配置兼容 id，强制隐藏。
   static const defaultModules = [
-    HomeModuleConfig(id: HomeModuleId.welcome),
-    HomeModuleConfig(id: HomeModuleId.prompts),
-    HomeModuleConfig(id: HomeModuleId.quickActions),
-    HomeModuleConfig(id: HomeModuleId.dailyWord),
+    HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
+    HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
+    HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
+    HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
     HomeModuleConfig(id: HomeModuleId.recent),
     HomeModuleConfig(id: HomeModuleId.progress, visible: false),
   ];
 
   static const defaultQuickActions = [
     QuickActionIds.translate,
-    QuickActionIds.dailyWord,
     QuickActionIds.randomWord,
     QuickActionIds.learn,
+    QuickActionIds.favorites,
   ];
 
   final int version;
@@ -1094,22 +1108,39 @@ class HomeLayoutConfig {
     final seen = <HomeModuleId>{};
     final mods = <HomeModuleConfig>[];
     for (final m in modules) {
-      if (seen.add(m.id)) mods.add(m);
+      // 已下线模块（提示词/每日一词/学习进度/欢迎卡）强制隐藏，
+      // 保留 id 兼容旧数据，迁移不报错、界面无入口。
+      const removed = {
+        HomeModuleId.prompts,
+        HomeModuleId.dailyWord,
+        HomeModuleId.progress,
+        HomeModuleId.welcome,
+      };
+      if (seen.add(m.id)) {
+        mods.add(removed.contains(m.id) ? m.copyWith(visible: false) : m);
+      }
     }
     for (final d in defaultModules) {
       if (seen.add(d.id)) mods.add(d);
     }
-    // 快捷入口：只保留已知 id、去重、最多 8 个；空列表回退默认。
+    // 快捷入口：只保留已知 id、去重、最多四个；空列表回退默认。
     final qaSeen = <String>{};
     final qa = <String>[];
     for (final id in quickActions) {
+      // 旧配置的 AI 快捷入口直接丢弃，不在界面留占位。
+      if (id == QuickActionIds.aiChat ||
+          id == QuickActionIds.prompts ||
+          id == QuickActionIds.dailyWord) {
+        continue;
+      }
       if (QuickActionIds.all.contains(id) && qaSeen.add(id)) qa.add(id);
-      if (qa.length >= 8) break;
+      if (qa.length >= 4) break;
     }
     final welcome = welcomeText.trim();
     return HomeLayoutConfig(
       version: currentVersion,
-      preset: preset,
+      // 旧 AI 预设迁移为经典预设。
+      preset: preset == HomePreset.ai ? HomePreset.classic : preset,
       modules: List.unmodifiable(mods),
       quickActions: List.unmodifiable(qa.isEmpty ? defaultQuickActions : qa),
       dailyWordSize: dailyWordSize,
@@ -1156,8 +1187,15 @@ class HomeLayoutConfig {
             !HomeModuleId.values.any((v) => v.name == em['id'])) {
           continue;
         }
+        // v1->v2 极简迁移：快捷入口默认隐藏（实验室可调回）。
+        final oldVersion = (m['version'] as num?)?.toInt() ?? 1;
         mods.add(
-          HomeModuleConfig(id: id, visible: _asBool(em['visible'], true)),
+          HomeModuleConfig(
+            id: id,
+            visible:
+                _asBool(em['visible'], true) &&
+                !(oldVersion < 2 && id == HomeModuleId.quickActions),
+          ),
         );
       }
     }
@@ -1240,7 +1278,7 @@ class ThemePackage {
     required this.homeLayout,
   });
 
-  static const currentVersion = 1;
+  static const currentVersion = 2;
 
   final String name;
   final String author;
@@ -1401,29 +1439,100 @@ class ThemePackage {
 // ---------------------------------------------------------------------------
 
 abstract final class AppearancePresets {
+  /// 基础验收版三套预设；旧 AI 预设 id 迁移为经典（兼容已保存配置）。
   static ThemePackage packageFor(HomePreset preset) => switch (preset) {
-    HomePreset.classic => classic(),
-    HomePreset.ai => ai(),
+    HomePreset.classic || HomePreset.ai => classic(),
     HomePreset.wallpaperGlass => wallpaperGlass(),
     HomePreset.paper => paper(),
+    HomePreset.minimal => minimal(),
+    HomePreset.study => study(),
   };
 
-  static List<ThemePackage> get all => [
-    classic(),
-    ai(),
-    wallpaperGlass(),
-    paper(),
-  ];
+  static List<ThemePackage> get all =>
+      [minimal(), classic(), study(), wallpaperGlass(), paper()];
 
-  /// 经典：有道式路径，紧凑密度、标准玻璃、标准底栏、快捷入口优先。
+  /// 极简：问候+输入为中心，模块最少，舒适密度。
+  static ThemePackage minimal() {
+    return const ThemePackage(
+      name: '极简',
+      author: 'Lexisle',
+      description: '问候与输入为中心，快捷入口四个，模块最少。',
+      config: AppearanceConfig(
+        themeMode: AppThemeMode.oled,
+        glassTier: GlassTier.standard,
+        navStyle: NavStyle.floating,
+        navWidthFactor: 0.86,
+        navHeight: 60,
+        density: UiDensity.comfortable,
+        cornerRadius: 24,
+      ),
+      homeLayout: HomeLayoutConfig(
+        preset: HomePreset.minimal,
+        density: UiDensity.comfortable,
+        modules: [
+          HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
+          HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
+          HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
+          HomeModuleConfig(id: HomeModuleId.recent, visible: false),
+          HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
+          HomeModuleConfig(id: HomeModuleId.progress, visible: false),
+        ],
+        recentCount: 3,
+      ),
+    );
+  }
+
+  /// 学习：快捷入口+最近查询优先，紧凑密度。
+  static ThemePackage study() {
+    return const ThemePackage(
+      name: '学习',
+      author: 'Lexisle',
+      description: '快捷入口与最近查询优先的学习布局。',
+      config: AppearanceConfig(
+        themeMode: AppThemeMode.oled,
+        glassTier: GlassTier.standard,
+        navStyle: NavStyle.floating,
+        navWidthFactor: 0.86,
+        navHeight: 60,
+        density: UiDensity.compact,
+        cornerRadius: 16,
+      ),
+      homeLayout: HomeLayoutConfig(
+        preset: HomePreset.study,
+        density: UiDensity.compact,
+        modules: [
+          HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
+          HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
+          HomeModuleConfig(id: HomeModuleId.recent),
+          HomeModuleConfig(id: HomeModuleId.progress, visible: false),
+          HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
+          HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
+        ],
+        recentCount: 8,
+        quickActions: [
+          QuickActionIds.learn,
+          QuickActionIds.randomWord,
+          QuickActionIds.favorites,
+          QuickActionIds.history,
+        ],
+      ),
+    );
+  }
+
+  /// 经典：有道式路径，紧凑密度、标准玻璃、悬浮胶囊底栏、快捷入口优先。
   static ThemePackage classic() {
     return const ThemePackage(
       name: '经典词典',
       author: 'Lexisle',
-      description: '紧凑排版、标准玻璃、快捷入口优先的经典词典路径。',
+      description: '紧凑排版、标准玻璃、悬浮胶囊底栏的经典词典路径。',
       config: AppearanceConfig(
+        themeMode: AppThemeMode.oled,
         glassTier: GlassTier.standard,
-        navStyle: NavStyle.standard,
+        // 底部默认悬浮胶囊（用户实机反馈）；实底/紧凑在外观
+        // 实验室「底部导航」可选择，显式选择保留不被覆盖。
+        navStyle: NavStyle.floating,
+        navWidthFactor: 0.86,
+        navHeight: 60,
         density: UiDensity.compact,
         cornerRadius: 14,
       ),
@@ -1431,35 +1540,20 @@ abstract final class AppearancePresets {
         preset: HomePreset.classic,
         density: UiDensity.compact,
         modules: [
-          HomeModuleConfig(id: HomeModuleId.quickActions),
-          HomeModuleConfig(id: HomeModuleId.dailyWord),
+          HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
+          HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
           HomeModuleConfig(id: HomeModuleId.recent),
-          HomeModuleConfig(id: HomeModuleId.prompts),
+          HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
           HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
           HomeModuleConfig(id: HomeModuleId.progress, visible: false),
         ],
         recentCount: 5,
-      ),
-    );
-  }
-
-  /// AI：欢迎语 + 快捷提示词优先，悬浮 Dock。
-  static ThemePackage ai() {
-    return const ThemePackage(
-      name: 'AI 助手',
-      author: 'Lexisle',
-      description: '欢迎语与快捷提示词优先，统一输入直达 AI。',
-      config: AppearanceConfig(glassTier: GlassTier.standard),
-      homeLayout: HomeLayoutConfig(
-        preset: HomePreset.ai,
-        welcomeText: '想查什么，直接问。',
-        modules: [
-          HomeModuleConfig(id: HomeModuleId.welcome),
-          HomeModuleConfig(id: HomeModuleId.prompts),
-          HomeModuleConfig(id: HomeModuleId.quickActions),
-          HomeModuleConfig(id: HomeModuleId.dailyWord),
-          HomeModuleConfig(id: HomeModuleId.recent),
-          HomeModuleConfig(id: HomeModuleId.progress, visible: false),
+        // 默认快捷功能最多四个（可在布局编辑增删排序）。
+        quickActions: [
+          QuickActionIds.translate,
+          QuickActionIds.favorites,
+          QuickActionIds.learn,
+          QuickActionIds.randomWord,
         ],
       ),
     );
@@ -1472,6 +1566,7 @@ abstract final class AppearancePresets {
       author: 'Lexisle',
       description: '内置极光壁纸配极致液态玻璃，主题色随壁纸。',
       config: AppearanceConfig(
+        themeMode: AppThemeMode.oled,
         glassTier: GlassTier.high,
         useWallpaperColor: true,
         wallpaperLight: WallpaperConfig(
@@ -1491,12 +1586,12 @@ abstract final class AppearancePresets {
         preset: HomePreset.wallpaperGlass,
         dailyWordSize: DailyWordSize.large,
         modules: [
-          HomeModuleConfig(id: HomeModuleId.welcome),
-          HomeModuleConfig(id: HomeModuleId.prompts),
-          HomeModuleConfig(id: HomeModuleId.quickActions),
-          HomeModuleConfig(id: HomeModuleId.dailyWord),
+          HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
+          HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
+          HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
+          HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
           HomeModuleConfig(id: HomeModuleId.recent),
-          HomeModuleConfig(id: HomeModuleId.progress),
+          HomeModuleConfig(id: HomeModuleId.progress, visible: false),
         ],
       ),
     );
@@ -1509,7 +1604,8 @@ abstract final class AppearancePresets {
       author: 'Lexisle',
       description: '衬线字体与暖纸背景，关闭玻璃，专注阅读。',
       config: AppearanceConfig(
-        brandColor: 0xFF8A5A2B,
+        themeMode: AppThemeMode.light,
+        brandColor: 0xFF38648F,
         glassTier: GlassTier.off,
         wallpaperLight: WallpaperConfig(
           kind: WallpaperKind.builtin,
@@ -1523,19 +1619,19 @@ abstract final class AppearancePresets {
         definitionSpacing: 12,
         density: UiDensity.comfortable,
         detailBackground: DetailBackground.solid,
-        detailBackgroundColor: 0xFFF7F0E3,
+        detailBackgroundColor: 0xFFFAF8F3,
         cornerRadius: 10,
         shadowStrength: 0.4,
       ),
       homeLayout: HomeLayoutConfig(
         preset: HomePreset.paper,
         density: UiDensity.comfortable,
-        welcomeText: '今日一词，慢慢读。',
+        welcomeText: '慢慢读，查清楚。',
         modules: [
-          HomeModuleConfig(id: HomeModuleId.dailyWord),
-          HomeModuleConfig(id: HomeModuleId.welcome),
+          HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
+          HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
           HomeModuleConfig(id: HomeModuleId.recent),
-          HomeModuleConfig(id: HomeModuleId.quickActions),
+          HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
           HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
           HomeModuleConfig(id: HomeModuleId.progress, visible: false),
         ],

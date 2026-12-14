@@ -36,8 +36,16 @@ class Dictionary {
       for (final part in raw.split('/')) {
         final i = part.indexOf(':');
         if (i <= 0) continue;
+        // 代码 1 的值是形态代码串（pd/dp/s3…），不是词形，
+        // 不建回查索引（否则查 pd 会误命中 wanted）。
+        if (part.substring(0, i) == '1') continue;
         final form = part.substring(i + 1).toLowerCase();
-        if (form.isNotEmpty && form != e.word && !byWord.containsKey(form)) {
+        // 已知错误词形不建回查索引（管线已排除，这里兜底）。
+        const badForms = {'feets', 'mader', 'gones', 'bthe', 'childrens'};
+        if (form.isNotEmpty &&
+            form != e.word &&
+            !badForms.contains(form) &&
+            !byWord.containsKey(form)) {
           lemmaOf.putIfAbsent(form, () => e.word);
         }
       }
@@ -47,19 +55,86 @@ class Dictionary {
   }
 
   /// 精确查找，支持词形还原。返回 (词条, 是否经还原命中)。
+  /// 大小写缩写分条：全大写 WHO/US/IT 命中文缩写条（世界卫生组织/
+  /// 美国/信息技术）；who/Who/us/It 等普通词与句首大写命中小写条
+  /// （谁/我们/它），专有义不混排第一。
+  /// 直/弯撇号统一：hasn't 与 hasn’t 同一命中。
+  static String normalizeApostrophes(String s) =>
+      s.replaceAll(RegExp(r'[’‘`´]'), "'");
+
+  /// 别名 -> 词条词（0.11.4 日常直查）：连字符/英式拼写变体
+  /// 落到同一精校条目，不另建重复条目。e-mail 与 email 同条，
+  /// globalisation（英式）与 globalization 同条。
+  static const Map<String, String> kAliases = {
+    'e-mail': 'email',
+    'globalisation': 'globalization',
+    'qr-code': 'QR code',
+    'log-in': 'log in',
+    'sign-in': 'sign in',
+    'sign-up': 'sign up',
+    'log-out': 'log out',
+  };
+
+  /// 大小写不敏感的缩写词头：url/vpn/ai 与 URL/VPN/AI 同一概念，
+  /// 小写输入也直达缩写条（与 WHO/US/IT 不同，后者小写是普通词）。
+  static const Set<String> kCaseInsensitiveAbbr = {'URL', 'VPN', 'AI'};
+
   (WordEntry?, bool) lookup(String query) {
-    final q = query.trim().toLowerCase();
+    final raw = normalizeApostrophes(
+      query.trim().replaceAll(RegExp(r'\s+'), ' '),
+    );
+    if (raw.length >= 2 && raw == raw.toUpperCase()) {
+      final abbr = _byWord[raw];
+      if (abbr != null && abbr.word == raw) return (abbr, false);
+    }
+    // 词条词原样命中（含大写短语 QR code）。
+    final exact = _byWord[raw];
+    if (exact != null) return (exact, false);
+    final q = raw.toLowerCase();
     final direct = _byWord[q];
     if (direct != null) return (direct, false);
+    // 别名与大小写不敏感缩写：有定义先给准确义，不落近拼建议
+    // （online 不推 outline、app 不跳 apt、VPN 不跳 van）。
+    final alias = kAliases[q];
+    if (alias != null && _byWord[alias] != null) {
+      return (_byWord[alias], false);
+    }
+    final upper = q.toUpperCase();
+    if (kCaseInsensitiveAbbr.contains(upper) && _byWord[upper] != null) {
+      return (_byWord[upper], false);
+    }
     final lemma = _lemmaOf[q];
     if (lemma != null) return (_byWord[lemma], true);
     return (null, false);
   }
 
+  /// 短语条目精确查找（如 "according to"）；无条目返回 null，
+  /// 调用方须明确提示并回退逐词对照，不得把逐词结果冒充短语释义。
+  /// 大小写/连字符变体归一（QR code / qr code / qr-code 同条）。
+  WordEntry? lookupPhrase(String query) {
+    final q = normalizeApostrophes(
+      query.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' '),
+    );
+    final alias = kAliases[q];
+    if (alias != null && _byWord[alias] != null) return _byWord[alias];
+    if (!q.contains(' ')) return null;
+    final direct = _byWord[q];
+    if (direct != null) return direct;
+    // 词条词含大写字母的短语（QR code）按小写形匹配。
+    for (final e in entries) {
+      if (e.word.contains(' ') && e.word.toLowerCase() == q) return e;
+    }
+    return null;
+  }
+
   /// 前缀联想，按词频排序（常用词在前）。
   List<WordEntry> suggest(String prefix, {int limit = 12}) {
-    final q = prefix.trim().toLowerCase();
+    final raw = normalizeApostrophes(prefix.trim());
+    final q = raw.toLowerCase();
     if (q.isEmpty) return const [];
+    // 全大写缩写（WHO/US/IT）联想置顶，普通词仍按小写联想。
+    final abbr =
+        (raw.length >= 2 && raw == raw.toUpperCase()) ? _byWord[raw] : null;
     // 二分找前缀区间起点
     var lo = 0, hi = entries.length;
     while (lo < hi) {
@@ -81,22 +156,54 @@ class Dictionary {
     if (viaLemma && lemmaEntry != null && !hits.contains(lemmaEntry)) {
       hits.add(lemmaEntry);
     }
+    // 别名/大小写不敏感缩写/含大写短语也进联想：输入 e-ma、
+    // globalis、vp、qr 都能看到目标条目，不只剩近拼词。
+    for (final alias in kAliases.entries) {
+      if (alias.key.startsWith(q) || q.startsWith(alias.key)) {
+        final target = _byWord[alias.value];
+        if (target != null && !hits.contains(target)) hits.add(target);
+      }
+    }
+    for (final abbrWord in [...kCaseInsensitiveAbbr, 'QR code']) {
+      if (abbrWord.toLowerCase().startsWith(q)) {
+        final target = _byWord[abbrWord];
+        if (target != null && !hits.contains(target)) hits.add(target);
+      }
+    }
     hits.sort((a, b) {
       if (a.word == q) return -1;
       if (b.word == q) return 1;
       return (a.frq ?? 1 << 30).compareTo(b.frq ?? 1 << 30);
     });
-    return hits.take(limit).toList();
+    final result = hits.take(limit).toList();
+    if (abbr != null && abbr.word == raw && !result.contains(abbr)) {
+      result.insert(0, abbr);
+    }
+    return result;
+  }
+
+  /// 首字母分桶（懒构建）：拼写建议只扫同首字母桶，
+  /// 避免每次按键全表扫描 26k 词条。
+  Map<String, List<WordEntry>>? _byFirstLetter;
+
+  Map<String, List<WordEntry>> get _firstLetterIndex {
+    final cached = _byFirstLetter;
+    if (cached != null) return cached;
+    final index = <String, List<WordEntry>>{};
+    for (final e in entries) {
+      if (e.word.isEmpty) continue;
+      (index[e.word[0]] ??= []).add(e);
+    }
+    return _byFirstLetter = index;
   }
 
   /// 拼写相近建议（编辑距离 <= 2），查不到词时用。
   List<WordEntry> similar(String query, {int limit = 6}) {
-    final q = query.trim().toLowerCase();
+    final q = normalizeApostrophes(query.trim().toLowerCase());
     if (q.length < 3) return const [];
     final scored = <(int, WordEntry)>[];
-    for (final e in entries) {
+    for (final e in _firstLetterIndex[q[0]] ?? const <WordEntry>[]) {
       if ((e.word.length - q.length).abs() > 2) continue;
-      if (e.word[0] != q[0]) continue;
       final d = _editDistance(q, e.word, max: 2);
       if (d <= 2) scored.add((d, e));
     }
@@ -179,19 +286,4 @@ class Dictionary {
     return [...exact, ...contains].take(limit).toList();
   }
 
-  /// 每日一词：从考试/常用词里按日期确定性选取，同一天不变。
-  WordEntry dailyWord(DateTime date) {
-    var pool = entries
-        .where(
-          (e) => e.tag != null && e.phonetic != null && (e.frq ?? 99999) > 800,
-        )
-        .toList();
-    if (pool.isEmpty) pool = entries;
-    final dayIndex =
-        DateTime(date.year, date.month, date.day).millisecondsSinceEpoch ~/
-        Duration.millisecondsPerDay;
-    // 简单哈希打散，避免相邻日期选到字母相邻的词
-    final idx = (dayIndex * 2654435761) % pool.length;
-    return pool[idx.abs()];
-  }
 }

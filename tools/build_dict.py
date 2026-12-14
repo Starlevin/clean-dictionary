@@ -105,12 +105,32 @@ def main():
             seen.add(low)
             e = {"w": low, "t": translation}
             if r["phonetic"]:
-                e["p"] = r["phonetic"].strip()
+                # 音标规范化: ECDICT 用西里尔 ә(U+04D9)/є(U+0454) 与希腊
+                # ε 冒充 IPA,统一为 ə(U+0259)/ɛ(U+025B)。
+                # ^ = ɡ、反斜杠串 = ɜː、(?@) 变体标记整段去掉，
+                # 见 core_overrides.normalize_phonetic（生成后亦会再跑）。
+                sys.path.insert(0, os.path.join(ROOT, "tools"))
+                from core_overrides import normalize_phonetic
+                e["p"] = normalize_phonetic(r["phonetic"].strip())
             definition = clean_definition(r["definition"] or "")
             if definition:
                 e["d"] = definition
             if r["exchange"]:
-                e["x"] = r["exchange"].strip()
+                x = r["exchange"].strip()
+                # 已知数据错误修正: 排除错误词形(复数/比较级误造与
+                # bathing 原形误写 bthe); bathing 原形改回 bathe。
+                bad = {"childrens", "feets", "mader", "gones", "bthe"}
+                parts = []
+                for part in x.split("/"):
+                    form = part.split(":", 1)[-1]
+                    if form in bad:
+                        if word.lower() == "bathing" and part.startswith("0:"):
+                            parts.append("0:bathe")
+                        continue
+                    parts.append(part)
+                x = "/".join(parts)
+                if x:
+                    e["x"] = x
             if tag:
                 e["tag"] = tag
             rank = frq or bnc
@@ -118,7 +138,39 @@ def main():
                 e["frq"] = rank
             entries.append(e)
 
+    # 短语补充条目(手写原创释义,ECDICT 筛选后缺失的高频短语动词)。
+    # 自编补充不写考试标签(无考纲依据,0.11.2 清除,见 core_overrides TAG_CLEAR)。
+    supplement = [
+        {"w": "look up", "t": "vt. 查阅, 查找\nvi. 抬头看, 好转", "p": "luk ʌp",
+         "d": "v. to search for information in a dictionary or reference book\nv. to improve (of a situation)"},
+        {"w": "take off", "t": "vi. 起飞, 脱下, 匆匆离开\nvt. 脱下, 拿掉, 模仿", "p": "teik ɒf",
+         "d": "v. to leave the ground and begin to fly\nv. to remove clothing\nv. to become successful or popular"},
+        # 日常短语补条(自编释义,ECDICT 筛选后缺失)。
+        {"w": "train station", "t": "n. 火车站", "p": "treɪn ˈsteɪʃən",
+         "d": "n. a place where trains stop for passengers to get on and off", "frq": 3200},
+        {"w": "railway station", "t": "n. 火车站, 铁路车站", "p": "ˈreɪlweɪ ˈsteɪʃən",
+         "d": "n. a station where trains stop for passengers (British English)", "frq": 5200},
+        {"w": "subway station", "t": "n. 地铁站", "p": "ˈsʌbweɪ ˈsteɪʃən",
+         "d": "n. a station on an underground railway system", "frq": 6100},
+        {"w": "cell phone", "t": "n. 手机, 移动电话", "p": "ˈsel fəʊn",
+         "d": "n. a mobile phone that works by radio signals", "frq": 2800},
+        {"w": "good morning", "t": "int. 早上好, 上午好", "p": "ˌɡʊd ˈmɔːnɪŋ",
+         "d": "int. a greeting used in the morning", "frq": 2400},
+    ]
+    have = {e["w"] for e in entries}
+    entries.extend(e for e in supplement if e["w"] not in have)
     entries.sort(key=lambda e: e["w"])
+    # WN30 英英截断修复 + bank/record 自编补义（见 tools/apply_wn30_gloss.py
+    # 与 tools/wn30/ 许可证）。clean_definition 的 110 字截断会产生省略号行，
+    # 修复必须在每次生成后自动重跑，否则重新生成会覆盖已修复的 dict.json。
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from apply_wn30_gloss import apply_wn30, load_rows
+    print("WN30 修复:", apply_wn30(entries, load_rows()))
+    # 高频核心词自编简明义覆盖（who/us/it 等功能词常用义优先，
+    # 大小写缩写 WHO/US/IT 分条；见 tools/core_overrides.py）。
+    # 必须在 WN30 之后跑，覆盖表优先且不伪称 WordNet。
+    from core_overrides import apply_core_overrides
+    print("核心义覆盖:", apply_core_overrides(entries))
     out = os.path.join(ROOT, "assets", "dict.json")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

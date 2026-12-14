@@ -3,24 +3,34 @@ import 'package:flutter/material.dart';
 /// Lexisle 设计系统：颜色、字号、间距、圆角的唯一来源。
 /// 页面与组件禁止再随手定义颜色/字号，一律从这里取。
 abstract final class AppColors {
-  // 浅色
-  static const lightBackground = Color(0xFFF5F6FA);
+  // 纸白浅色 + 淡蓝（0.8.0 定稿：纯黑淡蓝）。
+  // 冰蓝 #B9DFFF 在白底上对比不足，浅色品牌色用加深的淡蓝保证可读，
+  // 冰蓝本体只作深色点亮与浅色选中底。
+  static const lightBackground = Color(0xFFFAF8F3);
   static const lightSurface = Color(0xFFFFFFFF);
-  static const lightTextPrimary = Color(0xFF171A21);
-  static const lightTextSecondary = Color(0xFF667085);
-  static const lightTextTertiary = Color(0xFF98A2B3);
-  static const lightDivider = Color(0xFFE8EBF0);
-  static const lightBrand = Color(0xFF4267D5);
+  static const lightTextPrimary = Color(0xFF201D19);
+  static const lightTextSecondary = Color(0xFF5F5A52);
+  // 0.11.1 可读性：小字/提示色在纸白 #FAF8F3 上须 ≥4.5:1。
+  // 旧 #8A8478 仅 3.50:1，#6B655A 为 5.44:1（白卡 5.78:1、
+  // surfaceAlt 4.98:1、brandSoft 4.76:1），对比度有测试断言。
+  static const lightTextTertiary = Color(0xFF6B655A);
+  static const lightDivider = Color(0xFFE7E2D8);
+  // 品牌淡蓝加深一档：小字在纸白 5.84:1、brandSoft 底 5.11:1。
+  static const lightBrand = Color(0xFF38648F);
 
-  // 深色
-  static const darkBackground = Color(0xFF101217);
-  static const darkSurface = Color(0xFF191D25);
-  static const darkSurfaceAlt = Color(0xFF22262F);
-  static const darkTextPrimary = Color(0xFFF2F4F8);
-  static const darkTextSecondary = Color(0xFFA1A8B5);
-  static const darkTextTertiary = Color(0xFF858D9B);
-  static const darkDivider = Color(0xFF2A2F3A);
-  static const darkBrand = Color(0xFF91AAFF);
+  // 中性深色：不用深蓝/蓝黑底，文字暖白，冰蓝只点亮
+  // 播放、选中、焦点与玻璃高光。
+  static const darkBackground = Color(0xFF0A0A0A);
+  static const darkSurface = Color(0xFF161616);
+  static const darkSurfaceAlt = Color(0xFF202020);
+  static const darkTextPrimary = Color(0xFFF5F1E8);
+  static const darkTextSecondary = Color(0xFFB8B2A6);
+  static const darkTextTertiary = Color(0xFF8A8578);
+  static const darkDivider = Color(0xFF2A2A2A);
+  static const darkBrand = Color(0xFFB9DFFF);
+
+  /// 冰蓝点亮色（深色播放/选中/焦点/玻璃高光）。
+  static const iceBlue = Color(0xFFB9DFFF);
 
   /// 红只用于危险操作与错误，绿只用于成功状态。
   static const danger = Color(0xFFD64545);
@@ -86,14 +96,14 @@ class Palette {
   static const light = Palette(
     background: AppColors.lightBackground,
     surface: AppColors.lightSurface,
-    surfaceAlt: Color(0xFFEFF1F5),
+    surfaceAlt: Color(0xFFF1EEE6),
     textPrimary: AppColors.lightTextPrimary,
     textSecondary: AppColors.lightTextSecondary,
     textTertiary: AppColors.lightTextTertiary,
     divider: AppColors.lightDivider,
     brand: AppColors.lightBrand,
     onBrand: Color(0xFFFFFFFF),
-    brandSoft: Color(0xFFE9EDFB),
+    brandSoft: Color(0xFFDCEBFA),
   );
 
   static const dark = Palette(
@@ -105,22 +115,23 @@ class Palette {
     textTertiary: AppColors.darkTextTertiary,
     divider: AppColors.darkDivider,
     brand: AppColors.darkBrand,
-    onBrand: Color(0xFF10182E),
-    brandSoft: Color(0xFF232C47),
+    onBrand: Color(0xFF0A0A0A),
+    brandSoft: Color(0xFF1E2A36),
   );
 
-  /// OLED 纯黑：背景纯黑，表面近黑，其余沿用深色板。
+  /// OLED 纯黑（首次默认）：背景 #000，卡面中性 #111，暖白字，
+  /// 冰蓝 #B9DFFF 只点亮播放/选中/焦点/玻璃高光，无蓝黑底、无蓝滤镜。
   static const oled = Palette(
     background: Color(0xFF000000),
-    surface: Color(0xFF0B0B0E),
-    surfaceAlt: Color(0xFF16161C),
+    surface: Color(0xFF111111),
+    surfaceAlt: Color(0xFF1C1C1C),
     textPrimary: AppColors.darkTextPrimary,
     textSecondary: AppColors.darkTextSecondary,
     textTertiary: AppColors.darkTextTertiary,
-    divider: Color(0xFF23232B),
-    brand: AppColors.darkBrand,
-    onBrand: Color(0xFF10182E),
-    brandSoft: Color(0xFF1B2340),
+    divider: Color(0xFF262626),
+    brand: AppColors.iceBlue,
+    onBrand: Color(0xFF0A0A0A),
+    brandSoft: Color(0xFF1E2A36),
   );
 
   Palette copyWith({
@@ -179,7 +190,7 @@ class Palette {
       divider: tint(base.divider, 0.10),
       brand: brand,
       onBrand: brand.computeLuminance() > 0.45
-          ? const Color(0xFF10182E)
+          ? const Color(0xFF0A0A0A)
           : Colors.white,
       brandSoft: Color.lerp(base.surface, brand, dark ? 0.22 : 0.14)!,
     );
@@ -270,7 +281,7 @@ abstract final class AppType {
     height: 1.2,
   );
 
-  /// 列表/每日一词中的英文单词。
+  /// 列表中的英文单词。
   static const wordInline = TextStyle(
     fontSize: 17,
     fontWeight: FontWeight.w600,

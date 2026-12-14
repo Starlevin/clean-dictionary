@@ -5,6 +5,7 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    - dist/**
   errors:
     # Flutter 3.50 起 material.dart 标记弃用、建议迁 material_ui 包；
     # 当前仍用官方 material，先忽略该提示，迁移时再移除。

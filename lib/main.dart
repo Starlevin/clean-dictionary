@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
@@ -15,6 +16,16 @@ import 'theme.dart';
 import 'widgets/glass.dart';
 
 void main() {
+  // 全局异常兜底：框架/异步未捕获错误只记录不退出应用
+  // （用户实机反馈详情点击直接退出；具体路径已逐项防御，
+  // 这里是最后一道，不掩盖功能失败提示）。
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+  };
+  ui.PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Lexisle uncaught: $error');
+    return true;
+  };
   runApp(const ProviderScope(child: CleanDictionaryApp()));
 }
 
@@ -148,57 +159,73 @@ class _CleanDictionaryAppState extends ConsumerState<CleanDictionaryApp> {
         final size = MediaQuery.sizeOf(context);
         final tier = appearance.effectiveGlassTier;
         final media = MediaQuery.of(context);
-        return AppearanceScope(
-          config: config,
-          homeLayout: appearance.homeLayout,
-          palette: p,
-          effectiveGlassTier: tier,
-          reduceMotionActive: reduceMotionActive,
-          dynamicColorSupported: dynamicSeed != null,
-          child: MediaQuery(
-            data: media.copyWith(
-              disableAnimations: reduceMotionActive || media.disableAnimations,
-              // 全局字号缩放：系统缩放 × 配置 fontScale。
-              textScaler: config.fontScale == 1
-                  ? media.textScaler
-                  : TextScaler.linear(
-                      (media.textScaler.scale(10) / 10 * config.fontScale)
-                          .clamp(0.7, 1.8)
-                          .toDouble(),
-                    ),
-            ),
-            child: prism.Theme(
-              data: prismTheme(
-                brightness,
-                palette: p,
-                fontFamily: config.fontZh.familyName,
+        // 状态栏图标明暗随主题：浅色主题/浅色壁纸用深色图标，
+        // 此前无 overlay style，浅色极光壁纸上白字白图标看不清。
+        final overlay = brightness == Brightness.light
+            ? SystemUiOverlayStyle.dark.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+              )
+            : SystemUiOverlayStyle.light.copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+              );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlay,
+          child: AppearanceScope(
+            config: config,
+            homeLayout: appearance.homeLayout,
+            palette: p,
+            effectiveGlassTier: tier,
+            reduceMotionActive: reduceMotionActive,
+            dynamicColorSupported: dynamicSeed != null,
+            child: MediaQuery(
+              data: media.copyWith(
+                disableAnimations:
+                    reduceMotionActive || media.disableAnimations,
+                // 全局字号缩放：系统缩放 × 配置 fontScale。
+                textScaler: config.fontScale == 1
+                    ? media.textScaler
+                    : TextScaler.linear(
+                        (media.textScaler.scale(10) / 10 * config.fontScale)
+                            .clamp(0.7, 1.8)
+                            .toDouble(),
+                      ),
               ),
-              child: DefaultTextStyle(
-                style: TextStyle(
-                  color: p.textPrimary,
-                  decoration: TextDecoration.none,
+              child: prism.Theme(
+                data: prismTheme(
+                  brightness,
+                  palette: p,
                   fontFamily: config.fontZh.familyName,
                 ),
-                child: prism.ViewScope(
-                  size: size,
-                  isMobile: size.width < 600,
-                  child: prism.LiquidGlassScope(
-                    enabled: tier != GlassTier.off,
-                    quality: tier == GlassTier.high || tier == GlassTier.custom
-                        ? prism.LiquidGlassQuality.ultra
-                        : prism.LiquidGlassQuality.standard,
-                    child: prism.LiquidGlassHost(
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    decoration: TextDecoration.none,
+                    fontFamily: config.fontZh.familyName,
+                  ),
+                  child: prism.ViewScope(
+                    size: size,
+                    isMobile: size.width < 600,
+                    child: prism.LiquidGlassScope(
                       enabled: tier != GlassTier.off,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          WallpaperBackground(
-                            config: config,
-                            palette: p,
-                            brightness: brightness,
-                          ),
-                          child ?? const SizedBox.shrink(),
-                        ],
+                      quality:
+                          tier == GlassTier.high || tier == GlassTier.custom
+                          ? prism.LiquidGlassQuality.ultra
+                          : prism.LiquidGlassQuality.standard,
+                      child: prism.LiquidGlassHost(
+                        enabled: tier != GlassTier.off,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            WallpaperBackground(
+                              config: config,
+                              palette: p,
+                              brightness: brightness,
+                            ),
+                            child ?? const SizedBox.shrink(),
+                          ],
+                        ),
                       ),
                     ),
                   ),

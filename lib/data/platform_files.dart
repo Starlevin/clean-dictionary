@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 
-/// 平台文件与语音能力（Android 原生 Intent，无第三方插件）：
+/// 平台文件能力（Android 原生 Intent，无第三方插件）：
 /// - pickTextFile：系统文件选择器（ACTION_OPEN_DOCUMENT）读文本文件
 /// - saveTextFile：系统保存对话框（ACTION_CREATE_DOCUMENT）写文本文件
 /// - shareText：系统分享
 /// - pickWallpaperImage：系统图片选择器，复制到应用目录返回路径
-/// - recognizeSpeech：系统语音识别（RecognizerIntent），返回识别文本
+/// 语音识别入口已隐藏：无法确认本机离线识别，不向联网识别服务派发。
 ///
 /// 非 Android / 通道不可用时返回 null，调用方给出提示，不假装成功。
 class PickedTextFile {
@@ -65,17 +65,6 @@ abstract final class PlatformFiles {
   static Future<String?> pickWallpaperImage() async {
     try {
       return await _channel.invokeMethod<String>('pickImage');
-    } on PlatformException {
-      return null;
-    } on MissingPluginException {
-      return null;
-    }
-  }
-
-  /// 系统语音识别；用户取消或设备不支持时返回 null。
-  static Future<String?> recognizeSpeech() async {
-    try {
-      return await _channel.invokeMethod<String>('recognizeSpeech');
     } on PlatformException {
       return null;
     } on MissingPluginException {

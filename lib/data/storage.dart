@@ -1,9 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-import '../ai/ai_models.dart';
-import '../ai/prompt_templates.dart';
 
 /// 本地持久化：生词本、查词历史、设置。用 shared_preferences 存 JSON。
 class Storage {
@@ -11,13 +9,41 @@ class Storage {
 
   final SharedPreferences _prefs;
 
-  static Future<Storage> open() async =>
-      Storage(await SharedPreferences.getInstance());
+  /// 旧版本（AI 阶段）遗留的存储键：基础验收版无 AI，
+  /// 启动时直接清理，不迁移、不保留可见入口。
+  static const _legacyAiKeys = [
+    'prompt_templates',
+    'ai_configs',
+    'ai_default_config_id',
+    'ai_conversations',
+    'ai_byok_base_url',
+    'ai_byok_model',
+  ];
+
+  static Future<Storage> open() async {
+    final prefs = await SharedPreferences.getInstance();
+    var hadLegacyAi = false;
+    for (final key in _legacyAiKeys) {
+      if (prefs.containsKey(key)) {
+        hadLegacyAi = true;
+        await prefs.remove(key);
+      }
+    }
+    // 旧 BYOK 加密 Key（原生 Keystore 密文）一并清除；无旧配置不触通道。
+    if (!hadLegacyAi) return Storage(prefs);
+    try {
+      await const MethodChannel('lexisle/platform')
+          .invokeMethod<bool>('secretDelete', {'key': 'ai_byok_api_key'})
+          .timeout(const Duration(milliseconds: 500));
+    } catch (_) {}
+    return Storage(prefs);
+  }
 
   static const _kFavorites = 'favorites';
   static const _kHistory = 'history';
   static const _kPreferUk = 'prefer_uk';
   static const _kGlassQuality = 'glass_quality';
+  static const _kGreetingEnabled = 'greeting_enabled';
 
   List<String> _readList(String key) {
     final raw = _prefs.getString(key);
@@ -38,6 +64,11 @@ class Storage {
   /// 英音优先（true）还是美音优先（false），默认美音。
   bool get preferUk => _prefs.getBool(_kPreferUk) ?? false;
   Future<void> setPreferUk(bool value) => _prefs.setBool(_kPreferUk, value);
+
+  /// 首页本地问候开关，默认开。问候纯本地生成，不联网。
+  bool get greetingEnabled => _prefs.getBool(_kGreetingEnabled) ?? true;
+  Future<void> setGreetingEnabled(bool value) =>
+      _prefs.setBool(_kGreetingEnabled, value);
 
   /// 液态玻璃档位：0 关闭 / 1 标准 / 2 极致，默认标准。
   /// 第四阶段起外观配置是事实来源，这里保留作旧版本迁移与备份兼容。
@@ -116,94 +147,5 @@ class Storage {
     await _writeList(_kHistory, history.take(100).toList());
     await setPreferUk(preferUk);
     await setGlassQuality(glassQuality);
-  }
-
-  // ---- 快捷提示词 ----
-
-  static const _kPrompts = 'prompt_templates';
-
-  /// 全部提示词（内置 + 自定义），按 sortOrder 排序。
-  /// 首次使用返回内置 8 类；用户修改后以持久化版本为准。
-  List<PromptTemplate> get prompts {
-    final raw = _prefs.getString(_kPrompts);
-    if (raw == null) return [...BuiltInPrompts.all];
-    try {
-      final list = (jsonDecode(raw) as List)
-          .map((e) => PromptTemplate.fromJson(e as Map<String, dynamic>))
-          .toList();
-      list.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-      return list;
-    } catch (_) {
-      return [...BuiltInPrompts.all];
-    }
-  }
-
-  Future<void> savePrompts(List<PromptTemplate> prompts) async {
-    final sorted = [...prompts]
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-    await _prefs.setString(
-      _kPrompts,
-      jsonEncode([for (final p in sorted) p.toJson()]),
-    );
-  }
-
-  // ---- AI 配置（不含 Key；Key 在安全存储） ----
-
-  static const _kAiConfigs = 'ai_configs';
-  static const _kDefaultAiConfigId = 'ai_default_config_id';
-
-  List<AiConfig> get aiConfigs {
-    final raw = _prefs.getString(_kAiConfigs);
-    if (raw == null) return [];
-    try {
-      return (jsonDecode(raw) as List)
-          .map((e) => AiConfig.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<void> saveAiConfigs(List<AiConfig> configs) => _prefs.setString(
-    _kAiConfigs,
-    jsonEncode([for (final c in configs) c.toJson()]),
-  );
-
-  String? get defaultAiConfigId => _prefs.getString(_kDefaultAiConfigId);
-
-  Future<void> setDefaultAiConfigId(String? id) async {
-    if (id == null) {
-      await _prefs.remove(_kDefaultAiConfigId);
-    } else {
-      await _prefs.setString(_kDefaultAiConfigId, id);
-    }
-  }
-
-  // ---- AI 会话历史 ----
-
-  static const _kConversations = 'ai_conversations';
-
-  List<Conversation> get conversations {
-    final raw = _prefs.getString(_kConversations);
-    if (raw == null) return [];
-    try {
-      final list = (jsonDecode(raw) as List)
-          .map((e) => Conversation.fromJson(e as Map<String, dynamic>))
-          .toList();
-      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return list;
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<void> saveConversations(List<Conversation> conversations) async {
-    // 只保留最近 50 个会话，避免无限增长。
-    final sorted = [...conversations]
-      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    await _prefs.setString(
-      _kConversations,
-      jsonEncode([for (final c in sorted.take(50)) c.toJson()]),
-    );
   }
 }

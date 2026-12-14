@@ -1,8 +1,4 @@
-import 'dart:convert';
-import 'dart:io';
 
-import 'package:clean_dictionary/ai/ai_client.dart';
-import 'package:clean_dictionary/ai/ai_models.dart';
 import 'package:clean_dictionary/data/dictionary.dart';
 import 'package:clean_dictionary/data/import_export.dart';
 import 'package:clean_dictionary/data/input_router.dart';
@@ -37,22 +33,25 @@ void main() {
       expect(InputRouter.classify('能力'), InputKind.chinese);
     });
 
-    test('自然语言问题走 AI', () {
+    test('基础版无 AI：问题句按汉英/逐词对照离线处理', () {
       expect(
         InputRouter.classify('abandon 和 give up 有什么区别？'),
-        InputKind.question,
+        InputKind.chinese,
       );
-      expect(InputRouter.classify('帮我润色这段作文'), InputKind.question);
+      expect(InputRouter.classify('帮我润色这段作文'), InputKind.chinese);
       expect(
         InputRouter.classify(
           'What is the difference between affect and effect?',
         ),
-        InputKind.question,
+        InputKind.sentence,
       );
     });
 
     test('手动模式优先', () {
-      expect(InputRouter.resolve('abandon', InputMode.ai), InputKind.question);
+      expect(
+        InputRouter.resolve('abandon', InputMode.dictionary),
+        InputKind.word,
+      );
       expect(
         InputRouter.resolve('放弃', InputMode.dictionary),
         InputKind.chinese,
@@ -139,143 +138,24 @@ void main() {
     });
   });
 
-  group('提示词存储', () {
-    test('首次返回内置 8 类，保存后按序读回', () async {
-      SharedPreferences.setMockInitialValues({});
+  group('旧 AI 设置迁移清理', () {
+    test('启动时清除旧 AI/提示词存储键，保留生词与历史', () async {
+      SharedPreferences.setMockInitialValues({
+        'prompt_templates': '[]',
+        'ai_configs': '[]',
+        'ai_default_config_id': 'x',
+        'ai_conversations': '[]',
+        'favorites': '["abandon"]',
+        'history': '["give"]',
+      });
       final storage = await Storage.open();
-      expect(storage.prompts.length, 8);
-      expect(storage.prompts.first.title, '深度查词');
-
-      final custom = [
-        ...storage.prompts,
-        const PromptTemplate(
-          id: 'custom-1',
-          title: '我的提示词',
-          template: '讲解 {input}',
-          favorite: true,
-          sortOrder: 99,
-        ),
-      ];
-      await storage.savePrompts(custom);
-      final reloaded = storage.prompts;
-      expect(reloaded.length, 9);
-      expect(reloaded.last.title, '我的提示词');
-      expect(reloaded.last.favorite, isTrue);
-    });
-
-    test('模板渲染替换占位符', () {
-      const prompt = PromptTemplate(
-        id: 'x',
-        title: 't',
-        template: '讲解「{input}」',
-      );
-      expect(prompt.render('abandon'), '讲解「abandon」');
-      const noPlaceholder = PromptTemplate(id: 'y', title: 't', template: '润色');
-      expect(noPlaceholder.render('hello'), '润色\n\nhello');
-    });
-  });
-
-  group('AI SSE 解析', () {
-    test('OpenAI-compatible 增量', () {
-      expect(openAiDeltaText('{"choices":[{"delta":{"content":"你好"}}]}'), '你好');
-      expect(openAiDeltaText('{"choices":[]}'), isNull);
-      expect(openAiDeltaText('not json'), isNull);
-    });
-
-    test('Anthropic 增量', () {
-      expect(
-        anthropicDeltaText(
-          '{"type":"content_block_delta","delta":{"type":"text_delta","text":"hi"}}',
-        ),
-        'hi',
-      );
-      expect(anthropicDeltaText('{"type":"ping"}'), isNull);
-    });
-
-    test('Gemini 增量', () {
-      expect(
-        geminiDeltaText(
-          '{"candidates":[{"content":{"parts":[{"text":"a"},{"text":"b"}]}}]}',
-        ),
-        'ab',
-      );
-    });
-
-    test('本地 mock server 流式对话（非真实服务验证）', () async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(() => server.close(force: true));
-      server.listen((request) async {
-        expect(request.headers.value('authorization'), 'Bearer test-key');
-        final body = await utf8.decoder.bind(request).join();
-        expect(jsonDecode(body)['stream'], isTrue);
-        request.response.headers.contentType = ContentType(
-          'text',
-          'event-stream',
-        );
-        request.response.add(
-          utf8.encode('data: {"choices":[{"delta":{"content":"你"}}]}\n\n'),
-        );
-        request.response.add(
-          utf8.encode('data: {"choices":[{"delta":{"content":"好"}}]}\n\n'),
-        );
-        request.response.add(utf8.encode('data: [DONE]\n\n'));
-        await request.response.close();
-      });
-
-      final client = createAiClient(
-        AiConfig(
-          id: 'mock',
-          name: 'mock',
-          type: AiProviderType.openAiCompatible,
-          baseUrl: 'http://127.0.0.1:${server.port}/v1',
-          model: 'mock-model',
-        ),
-        'test-key',
-      );
-      final chunks = await client.streamChat([
-        ChatMessage(
-          role: ChatRole.user,
-          content: 'hi',
-          createdAt: DateTime.now(),
-        ),
-      ]).toList();
-      expect(chunks.join(), '你好');
-    });
-
-    test('本地 mock server 错误状态给出友好提示', () async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(() => server.close(force: true));
-      server.listen((request) async {
-        request.response.statusCode = 401;
-        request.response.write('{"error":{"message":"bad key"}}');
-        await request.response.close();
-      });
-      final client = createAiClient(
-        AiConfig(
-          id: 'mock',
-          name: 'mock',
-          type: AiProviderType.openAiCompatible,
-          baseUrl: 'http://127.0.0.1:${server.port}/v1',
-          model: 'mock-model',
-        ),
-        'wrong',
-      );
-      await expectLater(
-        client.streamChat([
-          ChatMessage(
-            role: ChatRole.user,
-            content: 'hi',
-            createdAt: DateTime.now(),
-          ),
-        ]),
-        emitsError(
-          isA<AiException>().having(
-            (e) => e.message,
-            'message',
-            contains('API Key'),
-          ),
-        ),
-      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('prompt_templates'), isFalse);
+      expect(prefs.containsKey('ai_configs'), isFalse);
+      expect(prefs.containsKey('ai_default_config_id'), isFalse);
+      expect(prefs.containsKey('ai_conversations'), isFalse);
+      expect(storage.favorites, ['abandon']);
+      expect(storage.history, ['give']);
     });
   });
 }

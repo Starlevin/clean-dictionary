@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_tokens.dart';
 import '../models/word_entry.dart';
 import '../providers/providers.dart';
+import '../data/pronunciation.dart';
 import '../widgets/components.dart';
 import '../widgets/glass.dart';
 
@@ -90,7 +91,6 @@ class _LearnPageState extends ConsumerState<LearnPage> {
                                 decoration: BoxDecoration(
                                   color: p.surface,
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: p.divider),
                                 ),
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -139,7 +139,7 @@ class _LearnPageState extends ConsumerState<LearnPage> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              GlassIconButton(
+                              OpaqueIconButton(
                                 icon: Icons.chevron_left,
                                 tooltip: '上一张',
                                 onPressed: index > 0
@@ -150,16 +150,20 @@ class _LearnPageState extends ConsumerState<LearnPage> {
                                     : null,
                               ),
                               const SizedBox(width: AppSpace.lg),
-                              GlassIconButton(
+                              OpaqueIconButton(
                                 icon: Icons.volume_up_outlined,
-                                tooltip: preferUk ? '英音发音' : '美音发音',
+                                tooltip:
+                                    humanClipFor(entry.word, uk: preferUk) !=
+                                        null
+                                    ? (preferUk ? '英音·真人发音' : '美音·真人发音')
+                                    : (preferUk ? '英音·TTS 发音' : '美音·TTS 发音'),
                                 color: p.brand,
                                 onPressed: () => ref
                                     .read(pronouncerProvider)
-                                    .speak(entry.word, preferUk: preferUk),
+                                    .pronounce(entry.word, uk: preferUk),
                               ),
                               const SizedBox(width: AppSpace.lg),
-                              GlassIconButton(
+                              OpaqueIconButton(
                                 icon: Icons.chevron_right,
                                 tooltip: '下一张',
                                 onPressed: index < entries.length - 1

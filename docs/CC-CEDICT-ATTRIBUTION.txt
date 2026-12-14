@@ -1,0 +1,16 @@
+CC-CEDICT | 汉英离线词库来源及署名
+
+CC-CEDICT, maintained by the CC-CEDICT community, published by MDBG.
+Referenced work: CEDICT © 1997, 1998 Paul Andrew Denisowski.
+来源：https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+原包：https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.zip
+许可：Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+
+原始发布：2026-12-11 09:06:54 UTC | CC-CEDICT v1.0 | ts | UTF-8
+原始 ZIP 完整未改动：3,990,882 字节，1 个成员 cedict_ts.u8。
+原始 ZIP SHA-256：03dd79e29fd119574fceb10896399c6735f7b9cb863332422d41cada0e7508a6
+原始词库文本 SHA-256：fa472128ae9ea140d00982ac7c5dff73b5d515eccac3a6eff600b0e22171dbfb
+经复核：125,571 条，简体键 121,795 个，繁体键 122,990 个。保留同形词的不同读音及义项，不能按简体键覆写。
+
+随应用提供时请在离线可查的版权说明保留作者、发布者、出处、许可链接和原文版权声明。如筛选条目、转换格式、修正或添加内容，写明所做修改；对外分享的改编词库沿用 CC BY-SA 4.0，并与应用代码、其他来源的音标、录音和例句分开记录。该词库提供中文词头、普通话拼音和英文释义，不含英语音标或真人音频。

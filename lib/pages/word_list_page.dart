@@ -62,6 +62,8 @@ class WordListPage extends ConsumerWidget {
     final p = Palette.of(context);
     final dict = ref.watch(dictionaryProvider).value;
     return Scaffold(
+      // 外层 HomePage Scaffold 已处理键盘 inset，避免双重扣高。
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(title),
         actions: [
@@ -102,7 +104,9 @@ class WordListPage extends ConsumerWidget {
             );
           }
           return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 120),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom + AppSpace.xl,
+            ),
             itemCount: entries.length,
             itemBuilder: (context, i) => WordRow(
               entry: entries[i],
