@@ -227,16 +227,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     final p = Palette.of(context);
     final compact = config.navStyle == NavStyle.compact;
     final glass = appearance.effectiveGlassTier != GlassTier.off;
-    // 经典预设：有道式纯文字 tab（选中加粗 + 短下划线），玻璃材质底。
+    // 经典预设：有道式实底图标+文字底栏（选中为品牌红填充图标 + 加粗文字）。
     if (appearance.homeLayout.preset == HomePreset.classic && !compact) {
-      const labels = ['首页', '生词本', '历史'];
+      const items = [
+        (Icons.search_outlined, Icons.search, '查词'),
+        (Icons.bookmark_border, Icons.bookmark, '生词本'),
+        (Icons.history, Icons.history, '历史'),
+      ];
       final row = SafeArea(
         top: false,
         child: SizedBox(
           height: 58,
           child: Row(
             children: [
-              for (var i = 0; i < labels.length; i++)
+              for (var i = 0; i < items.length; i++)
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -244,25 +248,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        Icon(
+                          _tab == i ? items[i].$2 : items[i].$1,
+                          size: 24,
+                          color: _tab == i ? p.brand : p.textSecondary,
+                        ),
+                        const SizedBox(height: 2),
                         Text(
-                          labels[i],
+                          items[i].$3,
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 12,
                             fontWeight: _tab == i
                                 ? FontWeight.w600
                                 : FontWeight.w400,
-                            color: _tab == i ? p.textPrimary : p.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          width: _tab == i ? 22 : 0,
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: p.brand,
-                            borderRadius: BorderRadius.circular(999),
+                            color: _tab == i ? p.brand : p.textSecondary,
                           ),
                         ),
                       ],

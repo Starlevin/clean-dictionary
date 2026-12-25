@@ -117,7 +117,7 @@ void main() {
     expect(storage.favorites, ['abandon']);
   });
 
-  testWidgets('极简首页：问候+输入+折叠最近，无 AI/每日一词/功能格子', (tester) async {
+  testWidgets('有道风格首页：问候+输入+金刚区+折叠最近，无 AI/每日一词', (tester) async {
     tester.view.physicalSize = const Size(393 * 2, 852 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -125,9 +125,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const ValueKey('greeting-header')), findsOneWidget);
     expect(find.byKey(const ValueKey('home-search-field')), findsOneWidget);
-    // 快捷入口默认隐藏（外观实验室/布局编辑可调回），功能格子全删。
-    for (final label in ['随机一词', '词汇学习']) {
-      expect(find.text(label), findsNothing, reason: label);
+    // 有道风格默认展示四个核心快捷入口。
+    for (final label in ['翻译', '背单词', '随机一词', '生词本']) {
+      expect(find.text(label), findsWidgets, reason: label);
     }
     expect(find.text('每日一词'), findsNothing);
     expect(find.text('AI'), findsNothing);

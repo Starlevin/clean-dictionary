@@ -103,15 +103,37 @@ class WordListPage extends ConsumerWidget {
               child: EmptyState(icon: emptyIcon, text: emptyText),
             );
           }
-          return ListView.builder(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom + AppSpace.xl,
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.pageMargin,
+              AppSpace.sm,
+              AppSpace.pageMargin,
+              MediaQuery.paddingOf(context).bottom + AppSpace.xl,
             ),
-            itemCount: entries.length,
-            itemBuilder: (context, i) => WordRow(
-              entry: entries[i],
-              trailing: trailingBuilder?.call(context, ref, entries[i]),
-            ),
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < entries.length; i++)
+                      WordRow(
+                        entry: entries[i],
+                        showDivider: i < entries.length - 1,
+                        trailing: trailingBuilder?.call(
+                          context,
+                          ref,
+                          entries[i],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           );
         },
       ),

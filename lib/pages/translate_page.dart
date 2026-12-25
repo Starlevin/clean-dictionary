@@ -189,7 +189,7 @@ class _TranslatePaneState extends ConsumerState<TranslatePane> {
             0,
           ),
           child: GlassSurface(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -262,17 +262,17 @@ class _TranslatePaneState extends ConsumerState<TranslatePane> {
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.pageMargin,
-            AppSpace.md,
-            AppSpace.pageMargin,
-            0,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (_submitted.trim().isNotEmpty)
+        if (_submitted.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.pageMargin,
+              AppSpace.lg,
+              AppSpace.pageMargin,
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
                   '逐词释义',
                   style: AppType.body.copyWith(
@@ -280,25 +280,33 @@ class _TranslatePaneState extends ConsumerState<TranslatePane> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-              Text(
-                _notice(dict),
-                style: AppType.caption.copyWith(color: p.textTertiary),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  _notice(dict),
+                  style: AppType.caption.copyWith(color: p.textTertiary),
+                ),
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: AppSpace.sm),
         Expanded(
           child: dict == null
               ? const Center(child: CircularProgressIndicator())
               : _submitted.trim().isEmpty
               ? Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.pageMargin,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.pageMargin,
+                    AppSpace.md,
+                    AppSpace.pageMargin,
+                    0,
                   ),
-                  child: Text(
-                    '点任意单词看词条详情。',
-                    style: AppType.caption.copyWith(color: p.textTertiary),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Text(
+                      '${_notice(dict)} · 点任意单词看词条详情',
+                      textAlign: TextAlign.center,
+                      style: AppType.caption.copyWith(color: p.textTertiary),
+                    ),
                   ),
                 )
               : _zhToEn

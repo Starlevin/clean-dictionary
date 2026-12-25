@@ -90,33 +90,22 @@ class AppearanceNotifier extends AsyncNotifier<AppearanceState> {
         // 损坏的外观 JSON 回退默认，不影响其它数据。
       }
     } else {
-      // 全新安装首次默认：经典预设（OLED 纯黑 + 悬浮胶囊底栏），
+      // 全新安装首次默认：网易有道风格经典预设（浅色白卡 + 有道红 + 实底底栏），
       // 与首页经典布局对齐；已保存配置走上面分支，显式偏好保留。
       final classic = AppearancePresets.classic();
       config = classic.config;
       homeLayout = classic.homeLayout;
       activePresetName = classic.name;
-      // 旧版本迁移：只有 glass_quality 整数档位时映射到 glassTier。
-      config = config.copyWith(
-        glassTier: switch (storage.glassQuality.clamp(0, 2)) {
-          0 => GlassTier.off,
-          2 => GlassTier.high,
-          _ => GlassTier.standard,
-        },
-      );
-    }
-    // 0.11.5 底部胶囊迁移：旧版经典预设默认标准文字栏，用户
-    // 反馈底部应是胶囊。仅当经典预设仍激活（从未手动改过
-    // 外观，手动改动会清空 activePresetName）且导航为标准栏
-    // 时迁为悬浮胶囊；用户显式选的标准/紧凑栏保留不动。
-    if (activePresetName == AppearancePresets.classic().name &&
-        config.navStyle == NavStyle.standard) {
-      config = config.copyWith(
-        navStyle: NavStyle.floating,
-        navWidthFactor: config.navWidthFactor == 0.94
-            ? 0.86
-            : config.navWidthFactor,
-      );
+      // 仅当旧版本显式写入过 glass_quality 时迁移，全新安装保持有道风格无玻璃白卡。
+      if (storage.hasGlassQuality) {
+        config = config.copyWith(
+          glassTier: switch (storage.glassQuality.clamp(0, 2)) {
+            0 => GlassTier.off,
+            2 => GlassTier.high,
+            _ => GlassTier.standard,
+          },
+        );
+      }
     }
     // density 双向同步以 config 为准。
     homeLayout = homeLayout.copyWith(density: config.density);

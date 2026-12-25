@@ -21,7 +21,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.50.4
           cache: true
 
       # 仓库快照只包含文本文件，二进制的 gradle-wrapper.jar 与
@@ -34,12 +34,14 @@ jobs:
           # flutter create 会顺带生成默认计数器 widget 测试，与本项目无关，删掉
           rm -f test/widget_test.dart
 
-      # 离线词库 assets/dict.json（5.5MB）不进仓库，CI 里从 ECDICT 现生成，
-      # 与本地同一条数据管线，结果一致
+      # 离线词库 assets/dict.json 与 assets/cedict.tsv.gz 不进仓库，CI 里现生成
       - name: Generate offline dictionary
         run: |
           python3 tools/build_dict.py
-          ls -lh assets/dict.json
+          mkdir -p tools/.cache
+          curl -fsSL -o tools/.cache/cedict_1_0_ts_utf-8_mdbg.zip "https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.zip"
+          python3 tools/build_cedict.py tools/.cache/cedict_1_0_ts_utf-8_mdbg.zip
+          ls -lh assets/dict.json assets/cedict.tsv.gz
 
       - run: flutter pub get
       - run: flutter analyze

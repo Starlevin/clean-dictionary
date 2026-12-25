@@ -136,8 +136,8 @@ void main() {
         'useDynamicColor': 'yes',
         'brandColor': '#3366CC',
       });
-      expect(config.themeMode, AppThemeMode.oled); // 非法值回退新默认 OLED
-      expect(config.glassTier, GlassTier.standard);
+      expect(config.themeMode, AppThemeMode.light); // 非法值回退默认浅色
+      expect(config.glassTier, GlassTier.off);
       expect(config.fontScale, 1);
       expect(config.useDynamicColor, isFalse);
       expect(config.brandColor, 0xFF3366CC);
@@ -323,7 +323,7 @@ void main() {
       }
     });
 
-    test('预设特征：paper 关玻璃衬线、wallpaperGlass 高质量+壁纸、classic 紧凑', () {
+    test('预设特征：paper 关玻璃衬线、wallpaperGlass 高质量+壁纸、classic 浅色标准', () {
       final paper = AppearancePresets.paper();
       expect(paper.config.glassTier, GlassTier.off);
       expect(paper.config.fontZh, FontChoice.serif);
@@ -335,7 +335,10 @@ void main() {
       expect(wg.config.wallpaperDark.isActive, isTrue);
       expect(wg.config.useWallpaperColor, isTrue);
 
-      expect(AppearancePresets.classic().config.density, UiDensity.compact);
+      expect(AppearancePresets.classic().config.density, UiDensity.standard);
+      expect(AppearancePresets.classic().config.themeMode, AppThemeMode.light);
+      expect(AppearancePresets.classic().config.glassTier, GlassTier.off);
+      expect(AppearancePresets.classic().config.navStyle, NavStyle.standard);
       // 旧 AI 预设迁移为经典，首模块为快捷入口。
       expect(
         AppearancePresets.packageFor(HomePreset.ai).homeLayout.modules.first.id,
@@ -353,7 +356,9 @@ void main() {
       final light = effectiveGlassParams(
         AppearanceConfig.defaults.copyWith(glassTier: GlassTier.light),
       )!;
-      final standard = effectiveGlassParams(AppearanceConfig.defaults)!;
+      final standard = effectiveGlassParams(
+        AppearanceConfig.defaults.copyWith(glassTier: GlassTier.standard),
+      )!;
       expect(light.refraction, lessThan(standard.refraction));
       expect(light.opacity, greaterThan(standard.opacity));
 
@@ -497,7 +502,7 @@ void main() {
       notifier.applyPreset(HomePreset.ai);
       expect(
         container.read(appearanceStateProvider).config.glassTier,
-        GlassTier.standard,
+        GlassTier.off,
       );
 
       expect(notifier.quickSwitchPreset('我的纸感'), isTrue);
@@ -540,7 +545,7 @@ void main() {
       await container.read(appearanceProvider.future);
       expect(
         await container.read(glassQualityProvider.future),
-        GlassQuality.standard,
+        GlassQuality.off,
       );
       await container
           .read(glassQualityProvider.notifier)

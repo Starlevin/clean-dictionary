@@ -246,139 +246,244 @@ class _DetailPageState extends ConsumerState<DetailPage> {
           ),
         ],
         const SizedBox(height: AppSpace.lg),
-        Row(
-          children: [
-            Expanded(child: _section(context, '释义', topPadding: 0)),
-            IconButton(
-              icon: const Icon(Icons.copy_outlined, size: 18),
-              tooltip: '复制释义',
-              color: p.textSecondary,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              padding: EdgeInsets.zero,
-              onPressed: () =>
-                  _copy('${entry.word}\n${entry.translation}', '释义已复制'),
-            ),
-          ],
-        ),
-        // 核心释义，按词性分组。
-        for (final (pos, senses) in entry.senseGroups) ...[
-          Row(
+        // 核心释义区：有道式纯白圆角卡片包裹。
+        Container(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.lg,
+            AppSpace.md,
+            AppSpace.lg,
+            AppSpace.md,
+          ),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 48,
-                child: Text(
-                  pos.isEmpty ? '' : '$pos.',
-                  style: AppType.pos.copyWith(color: p.brand, fontSize: 17),
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  senses.join('；'),
-                  style: AppType.body.copyWith(
-                    color: p.textPrimary,
-                    height:
-                        AppearanceScope.maybeOf(context)?.config.lineHeight ??
-                        1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          // 释义条目间距由外观配置 definitionSpacing 决定。
-          SizedBox(
-            height:
-                AppearanceScope.maybeOf(context)?.config.definitionSpacing ??
-                AppSpace.md,
-          ),
-        ],
-        // 例句绑定词条：无例句直接隐藏整区，不挂其他词的例句。
-        if (examplesFor(entry.word).isNotEmpty) ...[
-          _section(context, '例句'),
-          for (final example in examplesFor(entry.word)) ...[
-            Text(
-              example.en,
-              style:
-                  AppearanceScope.maybeOf(context)?.enStyle(
-                    AppType.body.copyWith(color: p.textPrimary, height: 1.55),
-                  ) ??
-                  AppType.body.copyWith(color: p.textPrimary, height: 1.55),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              example.zh,
-              style: AppType.secondary.copyWith(
-                color: p.textSecondary,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: AppSpace.md),
-          ],
-        ],
-        if (entry.exchangeForms.isNotEmpty) ...[
-          _section(context, '词形变化'),
-          Wrap(
-            spacing: AppSpace.lg,
-            runSpacing: AppSpace.sm,
-            children: [
-              for (final (name, form) in entry.exchangeForms)
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '$name ',
-                        style: AppType.caption.copyWith(color: p.textSecondary),
-                      ),
-                      TextSpan(
-                        text: form,
-                        style: AppType.bodySmall.copyWith(color: p.textPrimary),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ],
-        if (entry.definition != null) ...[
-          const SizedBox(height: AppSpace.sectionGap),
-          InkWell(
-            onTap: () => setState(() => _showEnglish = !_showEnglish),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
-              child: Row(
+              Row(
                 children: [
-                  Text(
-                    '英英释义',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: p.textPrimary,
+                  Expanded(child: _section(context, '释义', topPadding: 0)),
+                  IconButton(
+                    icon: const Icon(Icons.copy_outlined, size: 18),
+                    tooltip: '复制释义',
+                    color: p.textSecondary,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
                     ),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
-                  Text(
-                    _showEnglish ? '收起' : '展开',
-                    style: TextStyle(fontSize: 15, color: p.brand),
+                    padding: EdgeInsets.zero,
+                    onPressed: () =>
+                        _copy('${entry.word}\n${entry.translation}', '释义已复制'),
                   ),
                 ],
               ),
+              // 核心释义，按词性分组。
+              for (var i = 0; i < entry.senseGroups.length; i++) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      child: Text(
+                        entry.senseGroups[i].$1.isEmpty
+                            ? ''
+                            : '${entry.senseGroups[i].$1}.',
+                        style: AppType.pos.copyWith(
+                          color: p.brand,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        entry.senseGroups[i].$2.join('；'),
+                        style: AppType.body.copyWith(
+                          color: p.textPrimary,
+                          height:
+                              AppearanceScope.maybeOf(
+                                context,
+                              )?.config.lineHeight ??
+                              1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                // 释义条目间距由外观配置 definitionSpacing 决定（末项不垫）。
+                if (i < entry.senseGroups.length - 1)
+                  SizedBox(
+                    height:
+                        AppearanceScope.maybeOf(
+                          context,
+                        )?.config.definitionSpacing ??
+                        AppSpace.sm,
+                  ),
+              ],
+            ],
+          ),
+        ),
+        // 例句绑定词条：无例句直接隐藏整区，不挂其他词的例句。
+        if (examplesFor(entry.word).isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.md,
+              AppSpace.lg,
+              AppSpace.md,
+            ),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _section(context, '例句', topPadding: 0),
+                for (var i = 0; i < examplesFor(entry.word).length; i++) ...[
+                  Text(
+                    examplesFor(entry.word)[i].en,
+                    style:
+                        AppearanceScope.maybeOf(context)?.enStyle(
+                          AppType.body.copyWith(
+                            color: p.textPrimary,
+                            height: 1.5,
+                          ),
+                        ) ??
+                        AppType.body.copyWith(
+                          color: p.textPrimary,
+                          height: 1.5,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    examplesFor(entry.word)[i].zh,
+                    style: AppType.secondary.copyWith(
+                      color: p.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                  if (i < examplesFor(entry.word).length - 1)
+                    const SizedBox(height: AppSpace.sm),
+                ],
+              ],
             ),
           ),
-          if (_showEnglish)
-            Text(
-              entry.definition!,
-              style:
-                  AppearanceScope.maybeOf(context)?.enStyle(
-                    AppType.bodySmall.copyWith(
-                      color: p.textSecondary,
-                      height: 1.6,
-                    ),
-                  ) ??
-                  AppType.bodySmall.copyWith(
-                    color: p.textSecondary,
-                    height: 1.6,
-                  ),
+        ],
+        if (entry.exchangeForms.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.md),
+          Container(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.lg,
+              AppSpace.md,
+              AppSpace.lg,
+              AppSpace.md,
             ),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _section(context, '词形变化', topPadding: 0),
+                Wrap(
+                  spacing: AppSpace.lg,
+                  runSpacing: AppSpace.sm,
+                  children: [
+                    for (final (name, form) in entry.exchangeForms)
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '$name ',
+                              style: AppType.caption.copyWith(
+                                color: p.textSecondary,
+                              ),
+                            ),
+                            TextSpan(
+                              text: form,
+                              style: AppType.bodySmall.copyWith(
+                                color: p.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (entry.definition != null) ...[
+          const SizedBox(height: AppSpace.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.lg,
+              vertical: AppSpace.sm,
+            ),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InkWell(
+                  onTap: () => setState(() => _showEnglish = !_showEnglish),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 3,
+                          height: 14,
+                          margin: const EdgeInsets.only(right: 8),
+                          decoration: BoxDecoration(
+                            color: p.brand,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        Text(
+                          '英英释义',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          _showEnglish ? '收起' : '展开',
+                          style: TextStyle(fontSize: 14, color: p.brand),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_showEnglish) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    entry.definition!,
+                    style:
+                        AppearanceScope.maybeOf(context)?.enStyle(
+                          AppType.bodySmall.copyWith(
+                            color: p.textSecondary,
+                            height: 1.6,
+                          ),
+                        ) ??
+                        AppType.bodySmall.copyWith(
+                          color: p.textSecondary,
+                          height: 1.6,
+                        ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                ],
+              ],
+            ),
+          ),
         ],
       ],
     );
@@ -715,13 +820,27 @@ class _DetailPageState extends ConsumerState<DetailPage> {
     final p = Palette.of(context);
     return Padding(
       padding: EdgeInsets.only(top: topPadding, bottom: AppSpace.md),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: p.textSecondary,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 3,
+            height: 14,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: p.brand,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: p.textPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }

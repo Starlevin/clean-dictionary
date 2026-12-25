@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自适应图标前景：打开的书页（白描边）+ 蓝色小菱形，与首页大字标识同语言。
-     纯文本 vector drawable，仓库推送与 CI 再生脚手架都不受影响。
-     图形收在中央安全区内，圆形/圆角遮罩都不会裁。 -->
+<!-- 自适应图标前景：纯白打开书页 + 暖白小菱形，搭配有道红背景。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 蓝色菱形 -->
+    <!-- 暖白菱形 -->
     <path
-        android:fillColor="#4D8DFF"
+        android:fillColor="#FFE5E3"
         android:pathData="M54,21 L60.5,27.5 L54,34 L47.5,27.5 Z" />
     <!-- 书页轮廓 -->
     <path
@@ -27,12 +25,12 @@
         android:pathData="M54,44 L54,76.5" />
     <!-- 页上字行 -->
     <path
-        android:strokeColor="#7FA8D9"
+        android:strokeColor="#FFD2CF"
         android:strokeWidth="3.5"
         android:strokeLineCap="round"
         android:pathData="M38,49 C42,48 46.5,48.5 50,50 M38,57.5 C42,56.5 46.5,57 50,58.5" />
     <path
-        android:strokeColor="#7FA8D9"
+        android:strokeColor="#FFD2CF"
         android:strokeWidth="3.5"
         android:strokeLineCap="round"
         android:pathData="M70,49 C66,48 61.5,48.5 58,50 M70,57.5 C66,56.5 61.5,57 58,58.5" />

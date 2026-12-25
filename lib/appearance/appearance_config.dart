@@ -417,7 +417,7 @@ class WallpaperConfig {
 class AppearanceConfig {
   const AppearanceConfig({
     this.version = currentVersion,
-    this.themeMode = AppThemeMode.oled,
+    this.themeMode = AppThemeMode.light,
     this.brandColor,
     this.useDynamicColor = false,
     this.useWallpaperColor = false,
@@ -425,7 +425,7 @@ class AppearanceConfig {
     this.wallpaperDark = WallpaperConfig.none,
     this.wallpaperSeedLight,
     this.wallpaperSeedDark,
-    this.glassTier = GlassTier.standard,
+    this.glassTier = GlassTier.off,
     this.glassOpacity = 0.52,
     this.refraction = 60,
     this.blur = 2.5,
@@ -434,12 +434,12 @@ class AppearanceConfig {
     this.dispersion = 0,
     this.tintColor,
     this.shadowStrength = 1,
-    this.cornerRadius = 24,
+    this.cornerRadius = 16,
     this.springStrength = 0.5,
-    this.navStyle = NavStyle.floating,
+    this.navStyle = NavStyle.standard,
     this.navIconOnly = false,
     this.navWidthFactor = 0.94,
-    this.navHeight = 64,
+    this.navHeight = 60,
     this.navMargin = 16,
     this.fontEn = FontChoice.system,
     this.fontZh = FontChoice.system,
@@ -1035,12 +1035,12 @@ class HomeLayoutConfig {
 
   static const currentVersion = 2;
 
-  /// 简洁首页：问候短句 + 输入框 + 最多四个快捷入口 + 折叠最近查询。
+  /// 有道风格默认首页：输入框 + 快捷入口金刚区 + 最近查询。
   /// welcome/prompts/dailyWord/progress 为旧配置兼容 id，强制隐藏。
   static const defaultModules = [
     HomeModuleConfig(id: HomeModuleId.welcome, visible: false),
     HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
-    HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
+    HomeModuleConfig(id: HomeModuleId.quickActions),
     HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
     HomeModuleConfig(id: HomeModuleId.recent),
     HomeModuleConfig(id: HomeModuleId.progress, visible: false),
@@ -1519,28 +1519,26 @@ abstract final class AppearancePresets {
     );
   }
 
-  /// 经典：有道式路径，紧凑密度、标准玻璃、悬浮胶囊底栏、快捷入口优先。
+  /// 经典：网易有道词典风格，清爽浅色底、白底卡片、有道红主色、实底底栏、快捷入口优先。
   static ThemePackage classic() {
     return const ThemePackage(
       name: '经典词典',
       author: 'Lexisle',
-      description: '紧凑排版、标准玻璃、悬浮胶囊底栏的经典词典路径。',
+      description: '网易有道风格：清爽浅色卡片、有道红点缀、实底导航栏与快捷入口。',
       config: AppearanceConfig(
-        themeMode: AppThemeMode.oled,
-        glassTier: GlassTier.standard,
-        // 底部默认悬浮胶囊（用户实机反馈）；实底/紧凑在外观
-        // 实验室「底部导航」可选择，显式选择保留不被覆盖。
-        navStyle: NavStyle.floating,
-        navWidthFactor: 0.86,
+        themeMode: AppThemeMode.light,
+        glassTier: GlassTier.off,
+        navStyle: NavStyle.standard,
+        navWidthFactor: 0.94,
         navHeight: 60,
-        density: UiDensity.compact,
-        cornerRadius: 14,
+        density: UiDensity.standard,
+        cornerRadius: 16,
       ),
       homeLayout: HomeLayoutConfig(
         preset: HomePreset.classic,
-        density: UiDensity.compact,
+        density: UiDensity.standard,
         modules: [
-          HomeModuleConfig(id: HomeModuleId.quickActions, visible: false),
+          HomeModuleConfig(id: HomeModuleId.quickActions),
           HomeModuleConfig(id: HomeModuleId.dailyWord, visible: false),
           HomeModuleConfig(id: HomeModuleId.recent),
           HomeModuleConfig(id: HomeModuleId.prompts, visible: false),
@@ -1548,12 +1546,12 @@ abstract final class AppearancePresets {
           HomeModuleConfig(id: HomeModuleId.progress, visible: false),
         ],
         recentCount: 5,
-        // 默认快捷功能最多四个（可在布局编辑增删排序）。
+        // 默认快捷功能四个（可在布局编辑增删排序）。
         quickActions: [
           QuickActionIds.translate,
-          QuickActionIds.favorites,
           QuickActionIds.learn,
           QuickActionIds.randomWord,
+          QuickActionIds.favorites,
         ],
       ),
     );
@@ -1605,8 +1603,9 @@ abstract final class AppearancePresets {
       description: '衬线字体与暖纸背景，关闭玻璃，专注阅读。',
       config: AppearanceConfig(
         themeMode: AppThemeMode.light,
-        brandColor: 0xFF38648F,
+        brandColor: 0xFFC8261D,
         glassTier: GlassTier.off,
+        navStyle: NavStyle.floating,
         wallpaperLight: WallpaperConfig(
           kind: WallpaperKind.builtin,
           builtinId: 'paperWarm',

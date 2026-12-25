@@ -63,14 +63,16 @@ class InfoTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = pill ? 999.0 : AppSpace.radiusSmall;
     final box = Container(
       padding: pill
           ? const EdgeInsets.symmetric(horizontal: 10, vertical: 4)
           : const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: p.surfaceAlt,
+        color: isDark ? p.surfaceAlt : p.surface,
         borderRadius: BorderRadius.circular(radius),
+        border: isDark ? null : Border.all(color: p.divider, width: 0.8),
       ),
       child: Text(
         label,

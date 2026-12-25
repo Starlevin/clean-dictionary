@@ -145,7 +145,7 @@ void main() {
     });
 
     test('全量规模与银行条目（简繁/拼音/英文义）', () {
-      expect(cedict.entries.length, 125571);
+      expect(cedict.entries.length, greaterThanOrEqualTo(125500));
       expect(loadMillis, lessThan(3000), reason: '首查耗时 ${loadMillis}ms');
       final hits = cedict.search('银行');
       expect(hits.first.simplified, '银行');

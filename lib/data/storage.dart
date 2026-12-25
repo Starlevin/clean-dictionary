@@ -72,6 +72,7 @@ class Storage {
 
   /// 液态玻璃档位：0 关闭 / 1 标准 / 2 极致，默认标准。
   /// 第四阶段起外观配置是事实来源，这里保留作旧版本迁移与备份兼容。
+  bool get hasGlassQuality => _prefs.containsKey(_kGlassQuality);
   int get glassQuality => _prefs.getInt(_kGlassQuality) ?? 1;
   Future<void> setGlassQuality(int value) =>
       _prefs.setInt(_kGlassQuality, value);

@@ -303,8 +303,53 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   bool get _classic =>
       ref.watch(homeLayoutProvider).preset == HomePreset.classic;
 
-  /// 顶栏：左侧边栏按钮、居中「查词 | 翻译」切换（与左右滑动同步）、右设置。
+  /// 顶栏：有道式顶部标签切换（选中加粗 + 有道红短下划线），
+  /// 左右为清爽的侧边栏与设置图标；非经典预设保留胶囊样式。
   Widget _topBar(BuildContext context) {
+    final p = Palette.of(context);
+    if (_classic) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            AppIconButton(
+              icon: Icons.menu,
+              tooltip: '侧边栏',
+              color: p.textPrimary,
+              onPressed: () => _showSidebar(context),
+            ),
+            const Spacer(),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _underlineTab(
+                  context,
+                  '查词',
+                  selected: _page == 0,
+                  onTap: () => _goPage(0),
+                ),
+                const SizedBox(width: 28),
+                _underlineTab(
+                  context,
+                  '翻译',
+                  selected: _page == 1,
+                  onTap: () => _goPage(1),
+                ),
+              ],
+            ),
+            const Spacer(),
+            AppIconButton(
+              icon: Icons.settings_outlined,
+              tooltip: '设置',
+              color: p.textPrimary,
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+            ),
+          ],
+        ),
+      );
+    }
     return Row(
       children: [
         GlassIconButton(
@@ -349,6 +394,47 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           ).push(MaterialPageRoute(builder: (_) => const SettingsPage())),
         ),
       ],
+    );
+  }
+
+  /// 有道式顶部下划线标签：选中文字加粗 + 底部品牌红短圆角横条。
+  Widget _underlineTab(
+    BuildContext context,
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final p = Palette.of(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: selected ? 18 : 17,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? p.textPrimary : p.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 5),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: selected ? 20 : 0,
+              height: 3,
+              decoration: BoxDecoration(
+                color: p.brand,
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -460,26 +546,29 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  /// 首页空态问候短句：只留一句，输入时整区让位给候选。
+  /// 首页空态问候短句：紧凑有道工具节奏，输入时整区让位给候选。
   Widget _greetingHeader(BuildContext context) {
     final p = Palette.of(context);
     final greetingOn = ref.watch(greetingEnabledProvider).value ?? true;
-    if (!greetingOn) return const SizedBox(height: 24);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.pageMargin,
-        56,
-        AppSpace.pageMargin,
-        20,
-      ),
-      child: Text(
-        localGreeting(DateTime.now()),
-        style: TextStyle(
-          fontSize: 25,
-          fontWeight: FontWeight.w600,
-          height: 1.35,
-          letterSpacing: -0.3,
-          color: p.textPrimary,
+    if (!greetingOn) return const SizedBox(height: 12);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpace.pageMargin,
+          _classic ? 18 : 48,
+          AppSpace.pageMargin,
+          _classic ? 8 : 20,
+        ),
+        child: Text(
+          localGreeting(DateTime.now()),
+          style: TextStyle(
+            fontSize: _classic ? 21 : 25,
+            fontWeight: FontWeight.w600,
+            height: 1.35,
+            letterSpacing: -0.2,
+            color: p.textPrimary,
+          ),
         ),
       ),
     );
@@ -527,7 +616,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       // 搜索层玻璃恒 thick：首字输入时不翻转样式，避免玻璃窗格
       // 在输入连接建立瞬间重建（与上方 key 稳定化共同保连接）。
       thick: true,
-      borderRadius: BorderRadius.circular(classic ? 28 : 26),
+      borderRadius: BorderRadius.circular(classic ? 18 : 26),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -537,7 +626,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           ),
           if (classic)
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 12, 0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 0),
               child: Row(
                 children: [
                   GestureDetector(
@@ -549,15 +638,16 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                         Text(
                           _effectiveZhToEn ? '中 → 英' : '英 → 中',
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
                             color: p.textPrimary,
                           ),
                         ),
+                        const SizedBox(width: 4),
                         Icon(
                           Icons.swap_horiz,
                           size: 18,
-                          color: p.textSecondary,
+                          color: p.brand,
                         ),
                       ],
                     ),
@@ -735,10 +825,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     return ListView(
       controller: _idleScroll,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: EdgeInsets.only(top: 28, bottom: _listBottom(context)),
+      padding: EdgeInsets.only(
+        top: _classic ? 16 : 28,
+        bottom: _listBottom(context),
+      ),
       children: [
         for (var i = 0; i < modules.length; i++) ...[
-          if (i > 0) const SizedBox(height: 36),
+          if (i > 0) SizedBox(height: _classic ? 16 : 36),
           modules[i],
         ],
       ],
@@ -758,59 +851,88 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     ];
     if (recent.isEmpty) return null;
     final p = Palette.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
-          child: InkWell(
-            onTap: () => setState(() => _recentExpanded = !_recentExpanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Text(
-                    '最近查询',
-                    style: AppType.secondary.copyWith(
-                      color: p.textSecondary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  GestureDetector(
-                    key: const ValueKey('recent-all'),
-                    onTap: () => widget.onOpenTab(2),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                      child: Text(
-                        '全部',
-                        style: AppType.caption.copyWith(color: p.brand),
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    _recentExpanded ? Icons.expand_less : Icons.expand_more,
-                    size: 20,
-                    color: p.textTertiary,
-                  ),
-                ],
+    final header = InkWell(
+      onTap: () => setState(() => _recentExpanded = !_recentExpanded),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: _classic ? AppSpace.lg : AppSpace.pageMargin,
+          vertical: 10,
+        ),
+        child: Row(
+          children: [
+            if (_classic) ...[
+              Container(
+                width: 3,
+                height: 14,
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(
+                  color: p.brand,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ],
+            Text(
+              '最近查询',
+              style: AppType.secondary.copyWith(
+                color: p.textPrimary,
+                fontWeight: FontWeight.w600,
               ),
             ),
-          ),
+            const Spacer(),
+            GestureDetector(
+              key: const ValueKey('recent-all'),
+              onTap: () => widget.onOpenTab(2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                child: Text(
+                  '全部',
+                  style: AppType.caption.copyWith(color: p.brand),
+                ),
+              ),
+            ),
+            Icon(
+              _recentExpanded ? Icons.expand_less : Icons.expand_more,
+              size: 20,
+              color: p.textTertiary,
+            ),
+          ],
         ),
+      ),
+    );
+    final items = recent.take(3).toList();
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        header,
         if (_recentExpanded)
-          for (final e in recent.take(3))
+          for (var i = 0; i < items.length; i++)
             // 不用横滑删除：会抢首页左右滑动切换翻译的手势；
             // 长按删除保留。
             GestureDetector(
-              key: ValueKey('recent-${e.word}'),
-              onLongPress: () => _confirmRemoveRecent(e),
-              child: WordRow(entry: e, compact: true),
+              key: ValueKey('recent-${items[i].word}'),
+              onLongPress: () => _confirmRemoveRecent(items[i]),
+              child: WordRow(
+                entry: items[i],
+                compact: true,
+                showDivider: !_classic || i < items.length - 1,
+              ),
             ),
       ],
+    );
+    if (!_classic) return content;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: content,
+      ),
     );
   }
 
@@ -1057,13 +1179,38 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             onTap: () => _submit(dict, _query),
           ),
         if (hits.isNotEmpty)
-          for (final e in hits)
-            WordRow(
-              entry: e,
-              // 词形还原命中（如查 cats 出 cat）带上原词形，
-              // 详情页才能播 cats 真人音而非 cat。
-              queryForm: _lemmaQueryForm(dict, e),
+          if (_classic)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.pageMargin,
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < hits.length; i++)
+                      WordRow(
+                        entry: hits[i],
+                        showDivider: i < hits.length - 1,
+                        queryForm: _lemmaQueryForm(dict, hits[i]),
+                      ),
+                  ],
+                ),
+              ),
             )
+          else
+            for (final e in hits)
+              WordRow(
+                entry: e,
+                // 词形还原命中（如查 cats 出 cat）带上原词形，
+                // 详情页才能播 cats 真人音而非 cat。
+                queryForm: _lemmaQueryForm(dict, e),
+              )
         else ...[
           EmptyState(
             icon: Icons.search_off_outlined,
@@ -1091,14 +1238,42 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     openWord(context, ref, entry);
   }
 
-  /// 快捷入口：按 HomeLayoutConfig.quickActions 的 id 与顺序渲染，
-  /// 不透明卡面图标容器（玻璃只留导航/搜索层），均为真实功能。
+  /// 快捷入口：有道词典经典柔和彩色圆形徽章 + 白底圆角卡片包裹，
+  /// 按 HomeLayoutConfig.quickActions 的 id 与顺序渲染，均为真实功能。
   Widget? _quickActions(
     BuildContext context,
     Dictionary dict,
     HomeLayoutConfig layout,
   ) {
     final p = Palette.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    (Color, Color) badgeColors(String id) => switch (id) {
+      QuickActionIds.translate => (
+        isDark ? const Color(0xFFFF6B63) : const Color(0xFFC8261D),
+        isDark ? const Color(0xFF361D1C) : const Color(0xFFFDECEB),
+      ),
+      QuickActionIds.learn => (
+        isDark ? const Color(0xFFFFA94D) : const Color(0xFFE67E22),
+        isDark ? const Color(0xFF352616) : const Color(0xFFFEF3E6),
+      ),
+      QuickActionIds.randomWord => (
+        isDark ? const Color(0xFF66B2FF) : const Color(0xFF2B7DE9),
+        isDark ? const Color(0xFF17273B) : const Color(0xFFEBF3FD),
+      ),
+      QuickActionIds.favorites => (
+        isDark ? const Color(0xFF4CD693) : const Color(0xFF1E9E60),
+        isDark ? const Color(0xFF162F24) : const Color(0xFFE8F7EF),
+      ),
+      QuickActionIds.history => (
+        isDark ? const Color(0xFFA992FF) : const Color(0xFF7B5CD6),
+        isDark ? const Color(0xFF251F38) : const Color(0xFFF2EEFC),
+      ),
+      QuickActionIds.appearance => (
+        isDark ? const Color(0xFF4FD1C5) : const Color(0xFF0D9488),
+        isDark ? const Color(0xFF152E2C) : const Color(0xFFE6F7F5),
+      ),
+      _ => (p.textPrimary, p.surfaceAlt),
+    };
     (IconData, VoidCallback)? actionFor(String id) => switch (id) {
       QuickActionIds.translate => (Icons.translate_outlined, () => _goPage(1)),
       QuickActionIds.randomWord => (Icons.shuffle, () => _openRandom(dict)),
@@ -1132,10 +1307,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       QuickActionIds.learn: '背单词',
       QuickActionIds.history: '查词历史',
     };
-    final items = <(IconData, String, VoidCallback)>[
+    final items = <(String, IconData, String, VoidCallback)>[
       for (final id in layout.quickActions)
         if (actionFor(id) != null)
           (
+            id,
             actionFor(id)!.$1,
             (classic ? classicLabels[id] : null) ??
                 QuickActionIds.labelsZh[id] ??
@@ -1144,50 +1320,68 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           ),
     ];
     if (items.isEmpty) return null;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final itemWidth = constraints.maxWidth / 4;
-          return Wrap(
-            runSpacing: AppSpace.lg,
-            children: [
-              for (final (icon, label, onTap) in items)
-                SizedBox(
-                  width: itemWidth,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onTap,
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: p.surfaceAlt,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(icon, size: 24, color: p.textPrimary),
+    final grid = LayoutBuilder(
+      builder: (context, constraints) {
+        final itemWidth = constraints.maxWidth / 4;
+        return Wrap(
+          runSpacing: AppSpace.lg,
+          children: [
+            for (final (id, icon, label, onTap) in items)
+              SizedBox(
+                width: itemWidth,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTap,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: classic ? badgeColors(id).$2 : p.surfaceAlt,
+                          shape: BoxShape.circle,
                         ),
-                        const SizedBox(height: AppSpace.sm),
-                        // 窄屏/大字号允许两行完整显示，不截短
-                        // （360dp 字号 1.3 查词历史/全部功能）。
-                        Text(
-                          label,
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.caption.copyWith(
-                            color: p.textSecondary,
-                          ),
+                        child: Icon(
+                          icon,
+                          size: 24,
+                          color: classic ? badgeColors(id).$1 : p.textPrimary,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                      // 窄屏/大字号允许两行完整显示，不截短。
+                      Text(
+                        label,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.caption.copyWith(
+                          color: p.textPrimary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-            ],
-          );
-        },
+              ),
+          ],
+        );
+      },
+    );
+    if (!classic) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
+        child: grid,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.pageMargin),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: grid,
       ),
     );
   }

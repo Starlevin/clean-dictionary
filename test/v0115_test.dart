@@ -178,33 +178,35 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  // ---- 2 底部胶囊默认与可选择 ----
+  // ---- 2 有道风格默认实底底栏与三样式切换 ----
 
-  test('2 经典预设默认悬浮胶囊', () {
+  test('2 经典预设默认有道风格实底底栏', () {
     final classic = AppearancePresets.classic();
-    expect(classic.config.navStyle, NavStyle.floating);
+    expect(classic.config.navStyle, NavStyle.standard);
     log('classic preset navStyle=${classic.config.navStyle.name}');
   });
 
-  testWidgets('2 全新安装首页底部是悬浮胶囊 Dock', (tester) async {
+  testWidgets('2 全新安装首页底部是有道式实底底栏', (tester) async {
     setView(tester);
     setPrefs();
     await pumpApp(tester, const HomePage());
-    expect(find.byKey(const ValueKey('floating-glass-dock')), findsOneWidget);
-    log('fresh install: floating-glass-dock visible');
+    expect(find.byKey(const ValueKey('floating-glass-dock')), findsNothing);
+    expect(find.text('查词'), findsWidgets);
+    expect(find.text('生词本'), findsWidgets);
+    expect(find.text('历史'), findsWidgets);
+    log('fresh install: standard bottom bar visible');
   });
 
-  testWidgets('2 旧经典预设标准栏迁移为胶囊，显式选择保留', (tester) async {
+  testWidgets('2 已保存导航偏好在加载后保留', (tester) async {
     setView(tester);
     final classic = AppearancePresets.classic();
-    final oldConfig = classic.config.copyWith(navStyle: NavStyle.standard);
-    // 旧版保存：经典预设激活中、从未手动改导航 -> 迁移胶囊。
+    final floatingConfig = classic.config.copyWith(navStyle: NavStyle.floating);
     setPrefs(
       extra: {
         'appearance_state_v1': jsonEncode({
-          'config': oldConfig.toJson(),
+          'config': floatingConfig.toJson(),
           'homeLayout': classic.homeLayout.toJson(),
-          'activePresetName': classic.name,
+          'activePresetName': null,
         }),
       },
     );
@@ -214,16 +216,15 @@ void main() {
       NavStyle.floating,
     );
     expect(find.byKey(const ValueKey('floating-glass-dock')), findsOneWidget);
-    log('saved classic+standard (preset active) -> migrated floating');
+    log('saved floating (explicit) -> kept floating');
 
-    // 显式选择标准栏（手动改动后 activePresetName 为 null）-> 保留。
     await tester.pumpWidget(const SizedBox.shrink());
     setPrefs(
       extra: {
         'appearance_state_v1': jsonEncode({
-          'config': oldConfig.toJson(),
+          'config': classic.config.toJson(),
           'homeLayout': classic.homeLayout.toJson(),
-          'activePresetName': null,
+          'activePresetName': classic.name,
         }),
       },
     );
@@ -233,7 +234,7 @@ void main() {
       NavStyle.standard,
     );
     expect(find.byKey(const ValueKey('floating-glass-dock')), findsNothing);
-    log('saved standard (explicit, no preset) -> kept standard');
+    log('saved classic+standard -> kept standard');
   });
 
   testWidgets('2 导航三样式切换真实生效', (tester) async {
@@ -242,14 +243,14 @@ void main() {
     final container = await pumpApp(tester, const HomePage());
     final notifier = container.read(appearanceProvider.notifier);
 
+    expect(find.byKey(const ValueKey('floating-glass-dock')), findsNothing);
+    expect(find.text('查词'), findsWidgets);
+    log('nav standard: youdao icon+text bar, no capsule');
+
+    notifier.updateConfig((c) => c.copyWith(navStyle: NavStyle.floating));
+    await tester.pump();
     expect(find.byKey(const ValueKey('floating-glass-dock')), findsOneWidget);
     log('nav floating: capsule dock');
-
-    notifier.updateConfig((c) => c.copyWith(navStyle: NavStyle.standard));
-    await tester.pump();
-    expect(find.byKey(const ValueKey('floating-glass-dock')), findsNothing);
-    expect(find.text('首页'), findsWidgets);
-    log('nav standard: text tab bar, no capsule');
 
     notifier.updateConfig((c) => c.copyWith(navStyle: NavStyle.compact));
     await tester.pump();
@@ -257,10 +258,11 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     log('nav compact: NavigationBar');
 
-    notifier.updateConfig((c) => c.copyWith(navStyle: NavStyle.floating));
+    notifier.updateConfig((c) => c.copyWith(navStyle: NavStyle.standard));
     await tester.pump();
-    expect(find.byKey(const ValueKey('floating-glass-dock')), findsOneWidget);
-    log('nav floating again: capsule dock back');
+    expect(find.byKey(const ValueKey('floating-glass-dock')), findsNothing);
+    expect(find.text('查词'), findsWidgets);
+    log('nav standard again: youdao bar back');
   });
 
   // ---- 1 翻译左右滑动切换 ----

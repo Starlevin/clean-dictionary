@@ -30,38 +30,33 @@ void main() {
     );
   });
 
-  group('A 纯黑淡蓝色板与默认主题', () {
-    test('OLED 纯黑 #000 / 卡面中性 #111 / 暖白字 / 冰蓝点亮', () {
+  group('A 有道风格浅色默认与色板', () {
+    test('OLED 纯黑 #000 / 卡面中性 #111 / 珊瑚红点亮', () {
       expect(Palette.oled.background, const Color(0xFF000000));
       expect(Palette.oled.surface, const Color(0xFF111111));
-      expect(Palette.oled.brand, const Color(0xFFB9DFFF));
-      // 中性灰阶：卡面/分割线 R=G=B，无蓝黑底。
+      expect(Palette.oled.brand, const Color(0xFFFF6B63));
+      // OLED 灰阶：卡面/分割线 R=G=B，无蓝黑底。
       for (final c in [
         Palette.oled.surface,
         Palette.oled.surfaceAlt,
         Palette.oled.divider,
-        Palette.dark.background,
-        Palette.dark.surface,
       ]) {
         expect(c.r, c.g, reason: '$c 应为中性灰');
         expect(c.g, c.b, reason: '$c 应为中性灰');
       }
-      // 暖白字：R>=G>=B 且非冷白。
-      final t = Palette.oled.textPrimary;
-      expect(t.r >= t.g && t.g >= t.b, isTrue);
-      expect(Palette.dark.brand, const Color(0xFFB9DFFF));
+      expect(Palette.dark.brand, const Color(0xFFFF6B63));
     });
 
-    test('纸白浅色 + 淡蓝品牌可读', () {
-      expect(Palette.light.background, const Color(0xFFFAF8F3));
-      expect(Palette.light.brand, const Color(0xFF38648F));
+    test('浅色灰白背景 + 有道红品牌可读', () {
+      expect(Palette.light.background, const Color(0xFFF5F6F8));
+      expect(Palette.light.brand, const Color(0xFFC8261D));
     });
 
-    test('首次默认 OLED；显式偏好不被新默认覆盖', () {
-      expect(AppearanceConfig.defaults.themeMode, AppThemeMode.oled);
+    test('首次默认浅色；显式偏好不被新默认覆盖', () {
+      expect(AppearanceConfig.defaults.themeMode, AppThemeMode.light);
       expect(
-        AppearanceConfig.fromJson({'themeMode': 'light'}).themeMode,
-        AppThemeMode.light,
+        AppearanceConfig.fromJson({'themeMode': 'oled'}).themeMode,
+        AppThemeMode.oled,
       );
       expect(
         AppearanceConfig.fromJson({'themeMode': 'system'}).themeMode,
@@ -74,7 +69,7 @@ void main() {
       // 无 themeMode 字段（未显式选过）才落到新默认。
       expect(
         AppearanceConfig.fromJson({'glassTier': 'off'}).themeMode,
-        AppThemeMode.oled,
+        AppThemeMode.light,
       );
     });
 
@@ -82,7 +77,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'appearance_state_v1': jsonEncode({
           'config': const AppearanceConfig(
-            themeMode: AppThemeMode.light,
+            themeMode: AppThemeMode.oled,
           ).toJson(),
           'homeLayout': HomeLayoutConfig.defaults.toJson(),
           'activePresetName': null,
@@ -91,15 +86,15 @@ void main() {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final state = await c.read(appearanceProvider.future);
-      expect(state.config.themeMode, AppThemeMode.light);
+      expect(state.config.themeMode, AppThemeMode.oled);
     });
 
-    test('全新安装（无保存外观）默认 OLED', () async {
+    test('全新安装（无保存外观）默认浅色', () async {
       SharedPreferences.setMockInitialValues({});
       final c = ProviderContainer();
       addTearDown(c.dispose);
       final state = await c.read(appearanceProvider.future);
-      expect(state.config.themeMode, AppThemeMode.oled);
+      expect(state.config.themeMode, AppThemeMode.light);
     });
   });
 

@@ -117,7 +117,7 @@ void main() {
       expect(find.byKey(const ValueKey('floating-glass-dock')), findsOneWidget);
     });
 
-    testWidgets('classic 预设：悬浮胶囊导航、问候融入首页', (tester) async {
+    testWidgets('classic 预设：有道式实底底栏、问候融入首页', (tester) async {
       tester.view.physicalSize = const Size(393 * 2, 852 * 2);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
@@ -125,11 +125,10 @@ void main() {
         await _app(const HomePage(), preset: AppearancePresets.classic()),
       );
       await tester.pumpAndSettle();
-      // 经典预设底部默认悬浮胶囊（0.11.5 用户反馈），
-      // 实底文字 tab 在外观实验室可选择。
-      expect(find.byType(NavigationBar), findsNothing);
-      expect(find.byKey(const ValueKey('floating-glass-dock')), findsOneWidget);
+      expect(find.byKey(const ValueKey('floating-glass-dock')), findsNothing);
       expect(find.text('查词'), findsWidgets);
+      expect(find.text('生词本'), findsWidgets);
+      expect(find.text('历史'), findsWidgets);
       expect(find.byKey(const ValueKey('greeting-header')), findsOneWidget);
     });
 

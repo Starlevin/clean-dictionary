@@ -3,38 +3,34 @@ import 'package:flutter/material.dart';
 /// Lexisle 设计系统：颜色、字号、间距、圆角的唯一来源。
 /// 页面与组件禁止再随手定义颜色/字号，一律从这里取。
 abstract final class AppColors {
-  // 纸白浅色 + 淡蓝（0.8.0 定稿：纯黑淡蓝）。
-  // 冰蓝 #B9DFFF 在白底上对比不足，浅色品牌色用加深的淡蓝保证可读，
-  // 冰蓝本体只作深色点亮与浅色选中底。
-  static const lightBackground = Color(0xFFFAF8F3);
+  // 网易有道风格浅色默认：极浅灰白背景 + 纯白卡片 + 有道红主色。
+  // 深色/OLED 模式保留可选，品牌色提亮为柔和珊瑚红保证对比度。
+  static const lightBackground = Color(0xFFF5F6F8);
   static const lightSurface = Color(0xFFFFFFFF);
-  static const lightTextPrimary = Color(0xFF201D19);
-  static const lightTextSecondary = Color(0xFF5F5A52);
-  // 0.11.1 可读性：小字/提示色在纸白 #FAF8F3 上须 ≥4.5:1。
-  // 旧 #8A8478 仅 3.50:1，#6B655A 为 5.44:1（白卡 5.78:1、
-  // surfaceAlt 4.98:1、brandSoft 4.76:1），对比度有测试断言。
-  static const lightTextTertiary = Color(0xFF6B655A);
-  static const lightDivider = Color(0xFFE7E2D8);
-  // 品牌淡蓝加深一档：小字在纸白 5.84:1、brandSoft 底 5.11:1。
-  static const lightBrand = Color(0xFF38648F);
+  static const lightTextPrimary = Color(0xFF1F2329);
+  static const lightTextSecondary = Color(0xFF5A606A);
+  // 可读性：小字/提示色在浅灰背景 #F5F6F8 上对比度 ≥4.5:1。
+  static const lightTextTertiary = Color(0xFF666D77);
+  static const lightDivider = Color(0xFFE8EAEE);
+  // 网易有道标志性红：白底与浅红底上均保持清晰对比度。
+  static const lightBrand = Color(0xFFC8261D);
 
-  // 中性深色：不用深蓝/蓝黑底，文字暖白，冰蓝只点亮
-  // 播放、选中、焦点与玻璃高光。
-  static const darkBackground = Color(0xFF0A0A0A);
-  static const darkSurface = Color(0xFF161616);
-  static const darkSurfaceAlt = Color(0xFF202020);
-  static const darkTextPrimary = Color(0xFFF5F1E8);
-  static const darkTextSecondary = Color(0xFFB8B2A6);
-  static const darkTextTertiary = Color(0xFF8A8578);
-  static const darkDivider = Color(0xFF2A2A2A);
-  static const darkBrand = Color(0xFFB9DFFF);
+  // 中性深色：文字暖白，珊瑚红点亮播放、选中与焦点。
+  static const darkBackground = Color(0xFF0E0F12);
+  static const darkSurface = Color(0xFF181A1F);
+  static const darkSurfaceAlt = Color(0xFF23262D);
+  static const darkTextPrimary = Color(0xFFF5F6F8);
+  static const darkTextSecondary = Color(0xFFB5BAC4);
+  static const darkTextTertiary = Color(0xFF8C929E);
+  static const darkDivider = Color(0xFF2C3038);
+  static const darkBrand = Color(0xFFFF6B63);
 
-  /// 冰蓝点亮色（深色播放/选中/焦点/玻璃高光）。
-  static const iceBlue = Color(0xFFB9DFFF);
+  /// 深色点亮色（兼容旧引用）。
+  static const iceBlue = Color(0xFFFF6B63);
 
   /// 红只用于危险操作与错误，绿只用于成功状态。
-  static const danger = Color(0xFFD64545);
-  static const success = Color(0xFF3E9B63);
+  static const danger = Color(0xFFC8261D);
+  static const success = Color(0xFF1E9E60);
 }
 
 /// 按亮度取色的一组语义色，组件只认语义不认明暗。
@@ -96,14 +92,14 @@ class Palette {
   static const light = Palette(
     background: AppColors.lightBackground,
     surface: AppColors.lightSurface,
-    surfaceAlt: Color(0xFFF1EEE6),
+    surfaceAlt: Color(0xFFF0F2F5),
     textPrimary: AppColors.lightTextPrimary,
     textSecondary: AppColors.lightTextSecondary,
     textTertiary: AppColors.lightTextTertiary,
     divider: AppColors.lightDivider,
     brand: AppColors.lightBrand,
     onBrand: Color(0xFFFFFFFF),
-    brandSoft: Color(0xFFDCEBFA),
+    brandSoft: Color(0xFFFDECEB),
   );
 
   static const dark = Palette(
@@ -115,12 +111,11 @@ class Palette {
     textTertiary: AppColors.darkTextTertiary,
     divider: AppColors.darkDivider,
     brand: AppColors.darkBrand,
-    onBrand: Color(0xFF0A0A0A),
-    brandSoft: Color(0xFF1E2A36),
+    onBrand: Color(0xFFFFFFFF),
+    brandSoft: Color(0xFF331B1A),
   );
 
-  /// OLED 纯黑（首次默认）：背景 #000，卡面中性 #111，暖白字，
-  /// 冰蓝 #B9DFFF 只点亮播放/选中/焦点/玻璃高光，无蓝黑底、无蓝滤镜。
+  /// OLED 纯黑（可选）：背景 #000，卡面中性 #111，珊瑚红点亮。
   static const oled = Palette(
     background: Color(0xFF000000),
     surface: Color(0xFF111111),
@@ -129,9 +124,9 @@ class Palette {
     textSecondary: AppColors.darkTextSecondary,
     textTertiary: AppColors.darkTextTertiary,
     divider: Color(0xFF262626),
-    brand: AppColors.iceBlue,
-    onBrand: Color(0xFF0A0A0A),
-    brandSoft: Color(0xFF1E2A36),
+    brand: AppColors.darkBrand,
+    onBrand: Color(0xFFFFFFFF),
+    brandSoft: Color(0xFF331B1A),
   );
 
   Palette copyWith({
